@@ -18,6 +18,7 @@ import CopyButton from "./CopyButton";
 import FileList from "./FileList";
 import Markdown from "./Markdown";
 import MessageBox from "./MessageBox";
+import WebSteps from "./WebSteps";
 
 // onSubmit gets { text, files }.
 function EditBox({ message, replacesMore, onCancel, onSubmit }) {
@@ -192,6 +193,8 @@ function AssistantMessage({
               // Thinking ends where the answer starts.
               isStreaming={!message._id && !message.content}
             />
+
+            <WebSteps steps={message.web} />
 
             {message.content && (
               <Markdown

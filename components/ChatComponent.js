@@ -359,12 +359,14 @@ function Conversation({
 
             {answer &&
               (answer.content ||
+              answer.web?.length ||
               (answer.reasoning && showReasoning) ? (
                 <ChatMessage
                   message={{
                     role: "assistant",
                     content: answer.content,
                     reasoning: answer.reasoning,
+                    web: answer.web,
                   }}
                   markdown={markdown}
                   showReasoning={showReasoning}

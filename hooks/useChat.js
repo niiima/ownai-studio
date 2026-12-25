@@ -10,6 +10,7 @@ import ChatContext from "../context/ChatContext";
 import { contextOf } from "../lib/chat/contextSize";
 import { buildSystemPrompt } from "../lib/chat/buildSystemPrompt";
 import { readCompletion } from "../lib/chat/readCompletion";
+import { putStep } from "../lib/web/webSteps";
 import { logError } from "../lib/logError";
 
 // Drawing every token separately is slow in long answers.
@@ -44,7 +45,7 @@ export default function useChat() {
    *   replaceFrom  message on screen that it replaces, with
    *                everything after it
    *   edited       { content, files }, not saved yet
-   *   reasoning, content
+   *   reasoning, content, web
    */
   const [streams, setStreams] = useState({});
 
@@ -118,6 +119,9 @@ export default function useChat() {
       // Used by our API to trim old messages.
       max_context: maxContext,
 
+      // Lets the model search the web and read pages.
+      web_access: source.webAccess,
+
       stream: true,
 
       chat_template_kwargs: {
@@ -161,6 +165,7 @@ export default function useChat() {
           edited: type === "edit" ? { content, files } : undefined,
           reasoning: event.reasoning,
           content: event.content,
+          web: event.web,
         };
 
         // Stop was pressed before the server knew this answer.
@@ -177,6 +182,10 @@ export default function useChat() {
       } else if (event.type === "saved") {
         // "done" follows at once. Until then it would be there twice.
         savedAnswer = event;
+      } else if (event.type === "web") {
+        stream = { ...stream, web: putStep(stream.web, event.step) };
+
+        draw();
       } else {
         stream = {
           ...stream,
@@ -206,6 +215,7 @@ export default function useChat() {
           : undefined,
       reasoning: "",
       content: "",
+      web: [],
     });
 
     let notice;

@@ -78,7 +78,17 @@ function Link({ href, title, children }) {
   );
 }
 
+/*
+ * A link instead of the image. Loading it would tell its site that the
+ * chat was opened, and a page that the model read could have made it put
+ * text of the chat in the address.
+ */
+function Image({ src, alt }) {
+  return src ? <Link href={src}>{alt || src}</Link> : alt;
+}
+
 const components = {
+  img: Image,
   pre: CodeBlock,
   table: Table,
   a: Link,

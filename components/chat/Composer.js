@@ -1,6 +1,11 @@
 import { useContext, useEffect, useRef, useState } from "react";
 
-import { ArrowUpIcon, PaperclipIcon, SquareIcon } from "lucide-react";
+import {
+  ArrowUpIcon,
+  GlobeIcon,
+  PaperclipIcon,
+  SquareIcon,
+} from "lucide-react";
 
 import { InputGroupButton } from "@/components/ui/input-group";
 import { useMessageScroller } from "@/components/ui/message-scroller";
@@ -256,6 +261,21 @@ export default function Composer({
             onClick={() => fileInputRef.current.click()}
           >
             <PaperclipIcon />
+          </InputGroupButton>
+
+          <InputGroupButton
+            size="icon-sm"
+            className="rounded-full aria-pressed:bg-accent aria-pressed:text-[var(--app-accent-soft)]"
+            aria-pressed={pane.webAccess}
+            title={
+              pane.webAccess
+                ? "The model can search the web. Click to turn off"
+                : "Let the model search the web"
+            }
+            aria-label="Web search"
+            onClick={() => pane.changeWebAccess(!pane.webAccess)}
+          >
+            <GlobeIcon />
           </InputGroupButton>
 
           <ModelPicker

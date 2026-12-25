@@ -15,6 +15,8 @@ import {
 import { serverOfModel } from "../../lib/llama/serverOfModel";
 import { streamFitted } from "../../lib/llama/streamFitted";
 import { canSeeImages, loadVision } from "../../lib/llama/vision";
+import { streamWithWeb } from "../../lib/web/streamWithWeb";
+import { createWebTools } from "../../lib/web/webTools";
 
 const hasImages = (message) =>
   Boolean(message?.files?.some((file) => file.kind === "image"));
@@ -45,7 +47,7 @@ function sendAnswer(res, answer) {
 
 // What generate() needs to ask the model server, or { problem }.
 async function readRequest(body) {
-  const { chatId, job, messages, max_context, ...rest } = body;
+  const { chatId, job, messages, max_context, web_access, ...rest } = body;
 
   const serverUrl = await serverOfModel(body.model);
 
@@ -62,8 +64,9 @@ async function readRequest(body) {
 
   return {
     serverUrl,
-    stream: streamFitted,
+    stream: web_access === true ? streamWithWeb : streamFitted,
     payload: {
+      webTools: web_access === true ? createWebTools({ messages }) : undefined,
       maxContext: max_context ?? undefined,
       messagesFor: (maxContext) =>
         buildMessages({

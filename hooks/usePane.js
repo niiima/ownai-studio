@@ -167,6 +167,8 @@ export default function usePane(paneId) {
     enableThinking: chat?.settings?.enableThinking ?? true,
     showReasoning: chat?.settings?.showReasoning ?? true,
     changeThinking: (value) => save({ enableThinking: value }),
+    webAccess: chat?.settings?.webAccess ?? false,
+    changeWebAccess: (value) => save({ webAccess: value }),
     changeShowReasoning: (value) =>
       save({ showReasoning: value }),
   };

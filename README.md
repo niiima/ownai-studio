@@ -10,6 +10,7 @@ A self-hosted chat app for local language models. It runs on **Next.js** and **R
 
 - Answers stream in as the model writes them. You can stop one, regenerate the last one, or edit a message and send it again. Resending replaces everything after that message.
 - Send images, PDFs and text files with a message: choose them, paste them, or drop them on the chat. See [Files](#files).
+- The model can search the web and read pages while it answers. The globe in the message box turns this on for a chat. See [Web search](#web-search).
 - Markdown with tables, highlighted code and copy buttons, or plain text.
 - The model's reasoning, when it sends any, can be shown or hidden.
 - Persian and other right-to-left text is detected per message.
@@ -61,6 +62,9 @@ Copy `.env.example` to `.env` and change the values if yours differ.
 | --- | --- | --- |
 | `LLAMA_CPP_URL` | Yes | Address of the default llama.cpp server, without `/v1` |
 | `MONGODB_URI` | No | Defaults to `mongodb://127.0.0.1:27017/chatAppDB` |
+| `BRAVE_SEARCH_API_KEY` | No | Searches the whole web with Brave. See [Web search](#web-search) |
+| `SEARXNG_URL` | No | Searches the whole web with your own SearXNG server |
+| `WEB_BROWSER_PATH` | No | A Chromium-based browser to read pages with. Defaults to the installed Chrome or Edge |
 
 ### 3. Start llama.cpp
 
@@ -107,7 +111,8 @@ For a production build, run `npm run build` and then `npm start`.
 
 ```text
 Browser ── Next.js API routes ──┬── MongoDB    chats, messages, projects
-                                └── llama.cpp  /v1/chat/completions
+                                ├── llama.cpp  /v1/chat/completions
+                                └── the web    only for chats with web search on
 ```
 
 | Path | Contents |
@@ -147,6 +152,7 @@ The answer is a stream with one JSON object per line:
 ```json
 {"type":"start","job":{"type":"answer"},"reasoning":"","content":""}
 {"type":"reasoning","content":"The user wants"}
+{"type":"web","step":{"id":1,"kind":"search","query":"tea","status":"running"}}
 {"type":"content","content":"Hello"}
 {"type":"saved","message":{},"chat":{}}
 {"type":"done","notice":null}
@@ -162,6 +168,19 @@ The server saves the answer, so it is not lost when the page is reloaded or clos
 A file must fit in the model's context, together with the chat and the answer. Of a longer file, the model gets only the beginning, and the message box says so.
 
 A message can have up to 10 files. They are saved inside the chat, so backups include them, and deleting the chat deletes them. A chat holds about 15 MB.
+
+## Web search
+
+Press the globe in the message box to let the model search the web and read pages in that chat. It is off in a new chat. Above the answer you can see what the model searched for and which pages it opened, with links. The model needs tool calling: start llama.cpp with `--jinja`, and use a model that supports it.
+
+**Searching.** Without any setup, the app searches only Wikipedia and Stack Overflow. For the whole web, set one of these in `.env` and restart the app:
+
+- `BRAVE_SEARCH_API_KEY`: a key for the [Brave Search API](https://api-dashboard.search.brave.com/). It is a paid service with a monthly free credit, and asks for a card.
+- `SEARXNG_URL`: the address of a [SearXNG](https://docs.searxng.org/) server that you run, with `json` added to `search.formats` in its settings.
+
+**Reading.** Pages open in a hidden Chrome or Edge on the computer that runs the app, without your profile, cookies or sign-ins. The model can only open addresses that came from a search, from a page it read, or from your own messages. Your own network and this computer are blocked. Long pages are read in parts, and shortened to fit the model's context.
+
+A web page can contain false information, or text that tries to give the model orders. Check the sources of what matters.
 
 ## Backup and restore
 
@@ -201,7 +220,7 @@ An export holds private chats, so never add it to git.
 
 There is no sign-in: anyone who can open the app can read and delete every chat. Do not expose the app, MongoDB or llama.cpp to the internet.
 
-Chats go only to your MongoDB and llama.cpp servers. The fonts are part of the app, so the page loads nothing from other sites for them.
+Chats go only to your MongoDB and llama.cpp servers. With web search on, the model's search words also go to the search service, and the sites it opens see your internet address. The fonts are part of the app, so the page loads nothing from other sites for them.
 
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
 

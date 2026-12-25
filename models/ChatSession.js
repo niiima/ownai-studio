@@ -21,6 +21,32 @@ const FileSchema = new mongoose.Schema(
   }
 );
 
+// A search or a page that was read for an answer.
+const WebStepSchema = new mongoose.Schema(
+  {
+    kind: { type: String, required: true, enum: ["search", "read"] },
+    status: { type: String, enum: ["done", "failed"], default: "done" },
+
+    // Why it failed.
+    problem: { type: String },
+
+    // Of a search: its words, where it searched and what it found.
+    query: { type: String },
+    engine: { type: String },
+    sources: {
+      type: [{ _id: false, title: String, url: String }],
+      default: undefined,
+    },
+
+    // Of a page.
+    url: { type: String },
+    title: { type: String },
+  },
+  {
+    _id: false,
+  }
+);
+
 const MessageSchema = new mongoose.Schema(
   {
     role: {
@@ -58,6 +84,11 @@ const MessageSchema = new mongoose.Schema(
     reasoning: {
       type: String,
       default: "",
+    },
+
+    web: {
+      type: [WebStepSchema],
+      default: [],
     },
 
     // Why an answer is not complete: "length", "error" or null.
@@ -129,6 +160,12 @@ const ChatSettingsSchema = new mongoose.Schema(
     enableThinking: {
       type: Boolean,
       default: true,
+    },
+
+    // Whether the model can search the web and read pages.
+    webAccess: {
+      type: Boolean,
+      default: false,
     },
 
     // Whether saved reasoning should currently be visible in the UI.
