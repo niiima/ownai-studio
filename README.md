@@ -63,7 +63,7 @@ Copy `.env.example` to `.env` and change the values if yours differ.
 | `LLAMA_CPP_URL` | Yes | Address of the default llama.cpp server, without `/v1` |
 | `MONGODB_URI` | No | Defaults to `mongodb://127.0.0.1:27017/chatAppDB` |
 | `BRAVE_SEARCH_API_KEY` | No | Searches the whole web with Brave. See [Web search](#web-search) |
-| `SEARXNG_URL` | No | Searches the whole web with your own SearXNG server |
+| `SEARXNG_URL` | No | Searches the whole web with your own SearXNG server. See [the guide](docs/web-search.md) |
 | `WEB_BROWSER_PATH` | No | A Chromium-based browser to read pages with. Defaults to the installed Chrome or Edge |
 
 ### 3. Start llama.cpp
@@ -176,7 +176,9 @@ Press the globe in the message box to let the model search the web and read page
 **Searching.** Without any setup, the app searches only Wikipedia and Stack Overflow. For the whole web, set one of these in `.env` and restart the app:
 
 - `BRAVE_SEARCH_API_KEY`: a key for the [Brave Search API](https://api-dashboard.search.brave.com/). It is a paid service with a monthly free credit, and asks for a card.
-- `SEARXNG_URL`: the address of a [SearXNG](https://docs.searxng.org/) server that you run, with `json` added to `search.formats` in its settings.
+- `SEARXNG_URL`: the address of a [SearXNG](https://docs.searxng.org/) server that you run, with `json` added to `search.formats` in its settings. It is free, and has to be running while you search.
+
+[Web search, with and without SearXNG](docs/web-search.md) explains the difference, how to set up SearXNG, and how to compare the two.
 
 **Reading.** Pages open in a hidden Chrome or Edge on the computer that runs the app, without your profile, cookies or sign-ins. The model can only open addresses that came from a search, from a page it read, or from your own messages. Your own network and this computer are blocked. Long pages are read in parts, and shortened to fit the model's context.
 
