@@ -291,6 +291,29 @@ function Conversation({
 
   const last = visible[visible.length - 1];
 
+  const hasAnswerText = Boolean(
+    answer &&
+      (answer.content ||
+        answer.web?.length ||
+        (answer.reasoning && showReasoning))
+  );
+
+  // The saved messages, then what is not saved yet.
+  const shown = [...visible];
+
+  if (answer?.edited) {
+    shown.push({ role: "user", ...answer.edited });
+  }
+
+  if (hasAnswerText) {
+    shown.push({
+      role: "assistant",
+      content: answer.content,
+      reasoning: answer.reasoning,
+      web: answer.web,
+    });
+  }
+
   const isEmpty = !last && !answer && !problem;
 
   // Also after a reload, when the notice itself is gone.
@@ -337,9 +360,14 @@ function Conversation({
 
         <MessageScrollerViewport>
           <MessageScrollerContent className="mx-auto w-full max-w-3xl px-4 py-6">
-            {visible.map((message, index) => (
+            {/*
+              The key is the place, not the id: an answer keeps it when
+              it is saved. With another key it would be drawn anew, its
+              open sections would close and the page would jump.
+            */}
+            {shown.map((message, index) => (
               <ChatMessage
-                key={message._id || index}
+                key={index}
                 message={message}
                 markdown={markdown}
                 showReasoning={showReasoning}
@@ -350,38 +378,17 @@ function Conversation({
               />
             ))}
 
-            {answer?.edited && (
-              <ChatMessage
-                message={{ role: "user", ...answer.edited }}
-                markdown={markdown}
-              />
+            {answer && !hasAnswerText && (
+              <Marker role="status">
+                <MarkerContent className="chat-shimmer">
+                  {answer.reasoning
+                    ? "Thinking…"
+                    : isQueued
+                      ? "Waiting for the model, which may finish the other answer first…"
+                      : "Waiting for the model…"}
+                </MarkerContent>
+              </Marker>
             )}
-
-            {answer &&
-              (answer.content ||
-              answer.web?.length ||
-              (answer.reasoning && showReasoning) ? (
-                <ChatMessage
-                  message={{
-                    role: "assistant",
-                    content: answer.content,
-                    reasoning: answer.reasoning,
-                    web: answer.web,
-                  }}
-                  markdown={markdown}
-                  showReasoning={showReasoning}
-                />
-              ) : (
-                <Marker role="status">
-                  <MarkerContent className="chat-shimmer">
-                    {answer.reasoning
-                      ? "Thinking…"
-                      : isQueued
-                        ? "Waiting for the model, which may finish the other answer first…"
-                        : "Waiting for the model…"}
-                  </MarkerContent>
-                </Marker>
-              ))}
 
             {problem && (
               <Notice
