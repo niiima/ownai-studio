@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 
 import { matchCommands, readCommand } from "../lib/chat/commands.js";
-import { contextUse, percentUsed } from "../lib/chat/contextUse.js";
+import {
+  contextUse,
+  countTokens,
+  percentUsed,
+} from "../lib/chat/contextUse.js";
 import { reserveAnswer, stopAnswer, watchAnswer } from "../lib/llama/answers.js";
 import { compact, summarize, takePart } from "../lib/llama/compact.js";
 
@@ -140,6 +144,45 @@ test("a long chat takes several requests, each with the summary so far", async (
   assert.ok(asked.length > 1);
   assert.match(asked[1].text, /Summary 1/);
   assert.match(asked.at(-1).text, /last/);
+});
+
+test("the tags of the question are not kept in the summary", async () => {
+  const summaryOf = (content) =>
+    summarize(
+      { messages: chat("Hi", "Hello"), maxContext: 8192 },
+      undefined,
+      "",
+      async function* () {
+        yield { type: "content", content };
+      },
+    );
+
+  assert.equal(
+    await summaryOf(
+      "<summary_so_far>\n**Costs**\n* Rent: 1,850\n</summary_so_far>\n\n<conversation>\n**Open**\n* Use <b>\n</conversation>",
+    ),
+    "**Costs**\n* Rent: 1,850\n\n**Open**\n* Use <b>",
+  );
+
+  await assert.rejects(
+    summaryOf("<summary_so_far>\n</summary_so_far>"),
+    /no summary/,
+  );
+});
+
+// The sizes are what the tokenizer of Gemma 4 counts.
+test("numbers and code are not counted too low", () => {
+  const samples = [
+    [99, "Invoice 20391: 14 wheels at 129.50, total 1813.00\nOrder 7741205, 2026-03-14, 09:45, room 212\nBudget 2027: 74300 + 12800 - 6150 = 80950"],
+    [129, "import json\nfrom pathlib import Path\n\ndef load_orders(path: Path) -> list[dict]:\n    \"\"\"Read orders and skip the empty lines.\"\"\"\n    orders = []\n    for line in path.read_text(encoding=\"utf-8\").splitlines():\n        if not line.strip():\n            continue\n        order = json.loads(line)\n        order[\"total\"] = round(order[\"price\"] * order[\"count\"], 2)\n        orders.append(order)\n    return sorted(orders, key=lambda item: item[\"total\"], reverse=True)\n"],
+    [19, "Our small workshop repairs old bicycles. Bring yours in winter, because the shop is quiet then."],
+  ];
+
+  for (const [size, text] of samples) {
+    const share = countTokens(text) / size;
+
+    assert.ok(share > 0.9 && share < 1.15, `${share} of ${text}`);
+  }
 });
 
 test("only what follows the last summary is read again", async () => {
