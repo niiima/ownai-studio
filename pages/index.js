@@ -37,7 +37,7 @@ function copySettings({ engine, AIstate, systemPrompt }, isSameProject) {
     frequency_penalty: AIstate.frequency_penalty ?? 0,
     presence_penalty: AIstate.presence_penalty ?? 0,
     max_response_tokens:
-      AIstate.max_response_tokens ?? engine.max_response_tokens ?? 32000,
+      AIstate.max_response_tokens ?? engine.max_response_tokens ?? 4096,
     max_tokens: AIstate.max_tokens ?? engine.maxTokens ?? null,
 
     mode: AIstate.mode || "",

@@ -19,6 +19,9 @@
   --leva-colors-numberInput: var(--app-panel);
   --leva-colors-stringInput: var(--app-panel);
 
+  /* Room for six digits. */
+  --leva-sizes-numberInputMinWidth: 52px;
+
   --leva-fonts-mono:
     ui-monospace,
     SFMono-Regular,
@@ -36,6 +39,10 @@
 .chat-settings-leva textarea {
   color: var(--app-text) !important;
   background: var(--app-panel) !important;
+}
+
+.chat-settings-leva input {
+  font-size: 10px !important;
 }
 
 .chat-settings-leva button {

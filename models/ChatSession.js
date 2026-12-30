@@ -155,7 +155,7 @@ const ChatSettingsSchema = new mongoose.Schema(
 
     max_response_tokens: {
       type: Number,
-      default: 32000,
+      default: 4096,
     },
 
     // The context size. null: that of the model.

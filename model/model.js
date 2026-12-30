@@ -1,7 +1,7 @@
 export const AISettings = {
   // Default settings (can be overridden per model)
   max_tokens: 256000,
-  max_response_tokens: 18000,
+  max_response_tokens: 4096,
   temperature: 0.6,
   top_p: 0.95,
   frequency_penalty: 0.0,

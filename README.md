@@ -89,7 +89,7 @@ You can also list a model in [`model/model.js`](model/model.js), which lets you 
   name: "My model",       // shown in the menu
   key: "my-model-Q4_K_M", // the model's id in llama.cpp
   maxTokens: 256000,        // context size, no larger than the server's -c
-  max_response_tokens: 32000,
+  max_response_tokens: 4096,
   temperature: 0.7,
   top_p: 0.95,
   top_k: 40,
