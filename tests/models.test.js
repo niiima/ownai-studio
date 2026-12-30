@@ -55,7 +55,7 @@ test("an added model is checked and fits the model list", () => {
     name: "m",
     key: "m",
     url: "http://127.0.0.1:8081",
-    maxTokens: 8192,
+    maxTokens: 256000,
   });
 
   for (const body of [

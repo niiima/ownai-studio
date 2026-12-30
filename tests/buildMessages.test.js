@@ -22,11 +22,16 @@ const textFile = (text) => ({ kind: "text", name: "notes.txt", text });
 const long = "word ".repeat(3000);
 
 test("a short conversation is sent as it is", () => {
-  const messages = [system("Be brief."), user("Hi"), assistant("Hello"), user("Bye")];
+  const messages = [
+    system("Be brief."),
+    user("Hi"),
+    assistant("Hello"),
+    user("Bye"),
+  ];
 
   assert.deepEqual(
     buildMessages({ messages }),
-    messages.map(({ role, content }) => ({ role, content }))
+    messages.map(({ role, content }) => ({ role, content })),
   );
 });
 
@@ -43,13 +48,16 @@ test("the oldest messages are dropped, system and newest are kept", () => {
   });
 
   // The old answer is gone too: no chat may start with the assistant.
-  assert.deepEqual(result, [system("Be brief."), { role: "user", content: "newest" }]);
+  assert.deepEqual(result, [
+    system("Be brief."),
+    { role: "user", content: "newest" },
+  ]);
 });
 
 test("the newest message is kept even when it is too long", () => {
   const result = buildMessages({
     messages: [user("old"), assistant("old"), user(long)],
-    maxContext: 2048,
+    maxContext: 32000,
   });
 
   assert.equal(result.length, 1);
@@ -63,7 +71,7 @@ test("messages without text or files are left out", () => {
 
   assert.deepEqual(
     result.map(({ content }) => content),
-    ["Hi", "Still there?"]
+    ["Hi", "Still there?"],
   );
 });
 
@@ -84,7 +92,7 @@ test("a model that sees no images is told about the image", () => {
 
   assert.equal(
     message.content,
-    '[Image "cat.png", which you cannot see.]\n\nWhat is it?'
+    '[Image "cat.png", which you cannot see.]\n\nWhat is it?',
   );
 });
 
@@ -95,7 +103,7 @@ test("a text file comes before the question", () => {
 
   assert.equal(
     message.content,
-    '<file name="notes.txt">\nsome notes\n</file>\n\nSum it up'
+    '<file name="notes.txt">\nsome notes\n</file>\n\nSum it up',
   );
 });
 
@@ -114,7 +122,10 @@ test("the beginning of a file that is too long is kept, and fits", () => {
 });
 
 test("a very large reply limit leaves half of the context", () => {
-  assert.equal(roomForMessages({ maxContext: 8192, maxReply: 100_000 }), 3840);
+  assert.equal(
+    roomForMessages({ maxContext: 256000, maxReply: 100_000 }),
+    3840,
+  );
 });
 
 test("the settings of a chat win over those of the model", () => {
@@ -127,7 +138,7 @@ test("the settings of a chat win over those of the model", () => {
 
   assert.deepEqual(
     contextOf({ engine, AIstate: { max_response_tokens: 100 } }),
-    { maxContext: 4096, maxReply: 100 }
+    { maxContext: 4096, maxReply: 100 },
   );
 });
 

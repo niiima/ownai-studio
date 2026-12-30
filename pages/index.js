@@ -31,16 +31,13 @@ function copySettings({ engine, AIstate, systemPrompt }, isSameProject) {
     // Written for the chats of one project only.
     systemPrompt: (isSameProject && systemPrompt) || "",
 
-    temperature:
-      AIstate.temperature ?? engine.temperature ?? 0.6,
+    temperature: AIstate.temperature ?? engine.temperature ?? 0.6,
     top_p: AIstate.top_p ?? engine.top_p ?? 0.95,
     top_k: AIstate.top_k ?? engine.top_k ?? 40,
     frequency_penalty: AIstate.frequency_penalty ?? 0,
     presence_penalty: AIstate.presence_penalty ?? 0,
     max_response_tokens:
-      AIstate.max_response_tokens ??
-      engine.max_response_tokens ??
-      2048,
+      AIstate.max_response_tokens ?? engine.max_response_tokens ?? 32000,
     max_tokens: AIstate.max_tokens ?? engine.maxTokens ?? null,
 
     mode: AIstate.mode || "",
@@ -52,8 +49,7 @@ function copySettings({ engine, AIstate, systemPrompt }, isSameProject) {
 }
 
 export default function MyPage() {
-  const { aside, settingsOpen, closeDrawer } =
-    useContext(UIContext);
+  const { aside, settingsOpen, closeDrawer } = useContext(UIContext);
 
   const {
     chats,
@@ -113,18 +109,13 @@ export default function MyPage() {
   const [deletedProject, setDeletedProject] = useState(null);
   const dismissDeleted = useCallback(() => setDeletedProject(null), []);
 
-  const [isSettingsDialogOpen, setIsSettingsDialogOpen] =
-    useState(false);
+  const [isSettingsDialogOpen, setIsSettingsDialogOpen] = useState(false);
 
   const selectedProject =
-    projects.find(
-      (project) => project._id === tree.selectedId
-    ) || null;
+    projects.find((project) => project._id === tree.selectedId) || null;
 
   // The sidebar follows the chat in use to its project.
-  const activeChat = chats.find(
-    (chat) => chat._id === focused.chatId
-  );
+  const activeChat = chats.find((chat) => chat._id === focused.chatId);
   const activeChatId = activeChat?._id;
   const activeProjectId = activeChat?.projectId || null;
 
@@ -158,23 +149,16 @@ export default function MyPage() {
   };
 
   const isUnused = (chat) =>
-    chat.messagesCount === 0 &&
-    !chat.archived &&
-    !(chat._id in streams);
+    chat.messagesCount === 0 && !chat.archived && !(chat._id in streams);
 
-  const handleNewChat = async (
-    projectId = selectedProject?._id || null
-  ) => {
+  const handleNewChat = async (projectId = selectedProject?._id || null) => {
     closeDrawer();
     setView("chats");
     reveal(projectId);
 
-    const current = chats.find(
-      (chat) => chat._id === focused.chatId
-    );
+    const current = chats.find((chat) => chat._id === focused.chatId);
 
-    const isSameProject =
-      (current?.projectId || null) === projectId;
+    const isSameProject = (current?.projectId || null) === projectId;
 
     // One empty chat is enough.
     if (current && isSameProject && isUnused(current)) return;
@@ -184,7 +168,7 @@ export default function MyPage() {
         focused.paneId,
         focused.engine,
         copySettings(focused, isSameProject),
-        projectId
+        projectId,
       );
     } catch (error) {
       logError("handleNewChat:", error);
@@ -200,7 +184,7 @@ export default function MyPage() {
         isUnused(chat) &&
         chat._id !== pane.chatId &&
         (chat.projectId || null) === projectId &&
-        chat.currentEngine === pane.engine.key
+        chat.currentEngine === pane.engine.key,
     );
 
     try {
@@ -211,7 +195,7 @@ export default function MyPage() {
           otherPane(pane.paneId),
           pane.engine,
           copySettings(pane, true),
-          projectId
+          projectId,
         );
       }
     } catch (error) {
@@ -241,19 +225,15 @@ export default function MyPage() {
   // ==========================================
 
   const handleSaveProject = async (fields) => {
-    const project = await saveProject(
-      projectDialog.project?._id,
-      fields
-    );
+    const project = await saveProject(projectDialog.project?._id, fields);
 
     reveal(project._id);
   };
 
   // The newest version of it, also when it changed while it is open.
   const dialogProject =
-    projects.find(
-      (project) => project._id === projectDialog?.project?._id
-    ) || projectDialog?.project;
+    projects.find((project) => project._id === projectDialog?.project?._id) ||
+    projectDialog?.project;
 
   const dialogChats = dialogProject
     ? chats.filter((chat) => chat.projectId === dialogProject._id)
@@ -286,10 +266,7 @@ export default function MyPage() {
     return (
       <>
         {head}
-        <ConnectionProblem
-          problem={connectionProblem}
-          onRetry={loadChats}
-        />
+        <ConnectionProblem problem={connectionProblem} onRetry={loadChats} />
       </>
     );
   }
@@ -337,15 +314,11 @@ export default function MyPage() {
           onSelectProject={reveal}
           onNewChat={handleNewChat}
           onNewProject={() => setProjectDialog({})}
-          onEditProject={(project) =>
-            setProjectDialog({ project })
-          }
+          onEditProject={(project) => setProjectDialog({ project })}
           view={view}
           onViewChange={setView}
           activeChatId={focused.chatId}
-          openChatIds={panes.order.map(
-            (paneId) => panes[paneId].chatId
-          )}
+          openChatIds={panes.order.map((paneId) => panes[paneId].chatId)}
           answeringChatIds={Object.keys(streams)}
           loading={isLoadingChats}
           onSelectChat={handleSelectChat}
@@ -354,10 +327,7 @@ export default function MyPage() {
           onDeleteChat={handleDeleteChat}
         />
 
-        <DataDock
-          onImport={reloadAfterImport}
-          onRestore={loadChats}
-        />
+        <DataDock onImport={reloadAfterImport} onRestore={loadChats} />
       </Sidebar>
 
       {isSettingsDialogOpen && (
@@ -404,9 +374,7 @@ export default function MyPage() {
                 onEdit={(messageId, message) =>
                   editMessage(pane, messageId, message)
                 }
-                onRegenerate={(messageId) =>
-                  regenerate(pane, messageId)
-                }
+                onRegenerate={(messageId) => regenerate(pane, messageId)}
                 onRetry={() => retry(pane)}
                 onStop={() => stop(chatId)}
                 onDismissNotice={() => dismissNotice(chatId)}
@@ -416,20 +384,14 @@ export default function MyPage() {
                     ? () => handleNewChatBeside(pane)
                     : undefined
                 }
-                onClose={
-                  isSplit ? () => closePane(paneId) : undefined
-                }
+                onClose={isSplit ? () => closePane(paneId) : undefined}
               />
             );
           }}
         </ChatPanes>
       </main>
 
-      <SettingsSidebar
-        panes={bothPanes}
-        focused={focused}
-        isSplit={isSplit}
-      />
+      <SettingsSidebar panes={bothPanes} focused={focused} isSplit={isSplit} />
     </>
   );
 }

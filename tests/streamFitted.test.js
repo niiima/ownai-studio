@@ -16,7 +16,7 @@ function server(contextSize, factor = 1) {
 
   async function* stream({ messages }) {
     const promptTokens = Math.ceil(
-      countTokens(messages.map(({ content }) => content).join("\n")) * factor
+      countTokens(messages.map(({ content }) => content).join("\n")) * factor,
     );
 
     requests.push(messages);
@@ -42,7 +42,7 @@ async function ask(messages, { stream }, maxContext = 256_000) {
     { payload: {}, messagesFor, maxContext },
     undefined,
     "",
-    stream
+    stream,
   )) {
     events.push(event);
   }
@@ -57,7 +57,7 @@ const chat = [
 ];
 
 test("a chat is trimmed to the context that the server really has", async () => {
-  const small = server(2048);
+  const small = server(32000);
 
   assert.equal((await ask(chat, small)).length, 2);
   assert.equal(small.requests.length, 2);
@@ -72,7 +72,7 @@ test("a chat that fits is asked once", async () => {
 });
 
 test("it is trimmed further when the server counts more tokens", async () => {
-  const strict = server(2048, 2.5);
+  const strict = server(32000, 2.5);
 
   assert.equal((await ask(chat, strict)).length, 2);
   assert.equal(strict.requests.length, 3);
@@ -80,8 +80,8 @@ test("it is trimmed further when the server counts more tokens", async () => {
 
 test("a message that cannot be cut gets a plain explanation", async () => {
   await assert.rejects(
-    ask([{ role: "user", content: long }], server(2048)),
-    /too long for the model: about \d+ tokens, and it can read 2048 at once/
+    ask([{ role: "user", content: long }], server(32000)),
+    /too long for the model: about \d+ tokens, and it can read 32000 at once/,
   );
 });
 
@@ -95,7 +95,7 @@ test("other errors are passed on", async () => {
         throw new Error("down");
       },
     }),
-    /down/
+    /down/,
   );
   assert.equal(calls, 1);
 });
@@ -112,12 +112,12 @@ test("the sizes are read from the error of llama.cpp", async (t) => {
           n_ctx: 16128,
         },
       },
-      { status: 400 }
-    )
+      { status: 400 },
+    ),
   );
 
-  await assert.rejects(
-    streamAnswer({}, undefined, "http://model").next(),
-    { contextSize: 16128, promptTokens: 222102 }
-  );
+  await assert.rejects(streamAnswer({}, undefined, "http://model").next(), {
+    contextSize: 16128,
+    promptTokens: 222102,
+  });
 });

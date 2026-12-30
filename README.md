@@ -71,7 +71,7 @@ Copy `.env.example` to `.env` and change the values if yours differ.
 For example, to serve every model in a folder:
 
 ```bash
-llama serve --models-dir "/path/to/models" --jinja --host 127.0.0.1 --port 8080 -c 8192 --reasoning-format deepseek
+llama serve --models-dir "/path/to/models" --jinja --host 127.0.0.1 --port 8080 -c 256000 --reasoning-format deepseek
 ```
 
 Add the GPU and cache options that suit your hardware. `--reasoning-format deepseek` lets the app separate reasoning from the answer.
@@ -87,8 +87,8 @@ You can also list a model in [`model/model.js`](model/model.js), which lets you 
   id: 6,                  // unique
   name: "My model",       // shown in the menu
   key: "my-model-Q4_K_M", // the model's id in llama.cpp
-  maxTokens: 8192,        // context size, no larger than the server's -c
-  max_response_tokens: 2048,
+  maxTokens: 256000,        // context size, no larger than the server's -c
+  max_response_tokens: 32000,
   temperature: 0.7,
   top_p: 0.95,
   top_k: 40,

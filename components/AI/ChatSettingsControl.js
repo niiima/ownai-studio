@@ -1,15 +1,8 @@
 import { useEffect, useRef } from "react";
 
-import {
-  LevaPanel,
-  useControls,
-  useCreateStore,
-} from "leva";
+import { LevaPanel, useControls, useCreateStore } from "leva";
 
-import {
-  defaultsOf,
-  settingsOf,
-} from "../../lib/chat/generationSettings";
+import { defaultsOf, settingsOf } from "../../lib/chat/generationSettings";
 
 // The generation settings of one chat. They are kept while not shown.
 export default function ChatSettingsControl({ pane, isShown }) {
@@ -48,7 +41,7 @@ export default function ChatSettingsControl({ pane, isShown }) {
 
       max_response_tokens: slider("max_response_tokens", {
         min: 128,
-        max: 8192,
+        max: 256000,
         step: 64,
       }),
 
@@ -83,7 +76,7 @@ export default function ChatSettingsControl({ pane, isShown }) {
       }),
     }),
     { store },
-    [engine?.key]
+    [engine?.key],
   );
 
   // Opening a chat puts its saved numbers on the sliders. Another model
@@ -99,47 +92,31 @@ export default function ChatSettingsControl({ pane, isShown }) {
       const next = {
         ...previous,
 
-        max_tokens:
-          values.max_tokens,
+        max_tokens: values.max_tokens,
 
-        max_response_tokens:
-          values.max_response_tokens,
+        max_response_tokens: values.max_response_tokens,
 
-        temperature:
-          values.temperature,
+        temperature: values.temperature,
 
-        top_p:
-          values.top_p,
+        top_p: values.top_p,
 
-        top_k:
-          values.top_k,
+        top_k: values.top_k,
 
-        frequency_penalty:
-          values.frequency_penalty,
+        frequency_penalty: values.frequency_penalty,
 
-        presence_penalty:
-          values.presence_penalty,
+        presence_penalty: values.presence_penalty,
       };
 
       const unchanged =
-        previous.max_tokens ===
-          next.max_tokens &&
-        previous.max_response_tokens ===
-          next.max_response_tokens &&
-        previous.temperature ===
-          next.temperature &&
-        previous.top_p ===
-          next.top_p &&
-        previous.top_k ===
-          next.top_k &&
-        previous.frequency_penalty ===
-          next.frequency_penalty &&
-        previous.presence_penalty ===
-          next.presence_penalty;
+        previous.max_tokens === next.max_tokens &&
+        previous.max_response_tokens === next.max_response_tokens &&
+        previous.temperature === next.temperature &&
+        previous.top_p === next.top_p &&
+        previous.top_k === next.top_k &&
+        previous.frequency_penalty === next.frequency_penalty &&
+        previous.presence_penalty === next.presence_penalty;
 
-      return unchanged
-        ? previous
-        : next;
+      return unchanged ? previous : next;
     });
   }, [
     values?.max_tokens,

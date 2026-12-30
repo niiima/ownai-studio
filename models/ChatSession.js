@@ -18,7 +18,7 @@ const FileSchema = new mongoose.Schema(
   },
   {
     _id: false,
-  }
+  },
 );
 
 // A search or a page that was read for an answer.
@@ -44,7 +44,7 @@ const WebStepSchema = new mongoose.Schema(
   },
   {
     _id: false,
-  }
+  },
 );
 
 const MessageSchema = new mongoose.Schema(
@@ -100,7 +100,7 @@ const MessageSchema = new mongoose.Schema(
   },
   {
     _id: true,
-  }
+  },
 );
 
 const ChatSettingsSchema = new mongoose.Schema(
@@ -137,7 +137,7 @@ const ChatSettingsSchema = new mongoose.Schema(
 
     max_response_tokens: {
       type: Number,
-      default: 2048,
+      default: 32000,
     },
 
     // The context size. null: that of the model.
@@ -155,7 +155,7 @@ const ChatSettingsSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
-    
+
     // Whether the model should generate reasoning.
     enableThinking: {
       type: Boolean,
@@ -176,7 +176,7 @@ const ChatSettingsSchema = new mongoose.Schema(
   },
   {
     _id: false,
-  }
+  },
 );
 
 // Where an imported chat comes from.
@@ -194,7 +194,7 @@ const SourceSchema = new mongoose.Schema(
   },
   {
     _id: false,
-  }
+  },
 );
 
 const ChatSessionSchema = new mongoose.Schema({
