@@ -6,6 +6,9 @@ import ChatContext from "../context/ChatContext";
 import { defaultsOf } from "../lib/chat/generationSettings";
 import { logError } from "../lib/logError";
 
+// Until a model is added in the settings.
+const NO_MODEL = { key: "", name: "No model" };
+
 // A slider changes many times while it is dragged.
 const SAVE_DELAY = 300;
 
@@ -30,7 +33,8 @@ export default function usePane(paneId) {
   const engine =
     engines.find((item) => item.key === engineKey) ||
     engines.find((item) => item.id === 0) ||
-    engines[0];
+    engines[0] ||
+    NO_MODEL;
 
   const [AIstate, setAIState] = useState(AISettings);
 

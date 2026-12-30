@@ -67,9 +67,8 @@ test("project fields are checked and trimmed", () => {
   for (const body of bad) assert.ok(readProject(body).problem);
 });
 
+// The list can be empty: models can also be added in the app.
 test("every model in the list has its own id and key", () => {
-  assert.ok(engines.length);
-
   for (const field of ["id", "key"]) {
     const values = engines.map((engine) => engine[field]);
     assert.equal(new Set(values).size, values.length, field);

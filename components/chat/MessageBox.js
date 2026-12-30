@@ -12,7 +12,7 @@ import {
  *
  * top: shown above the text.
  *
- * Enter submits and Shift+Enter starts a new line.
+ * Enter, unless onKeyDown prevented it, submits and Shift+Enter starts a new line.
  */
 const MessageBox = forwardRef(function MessageBox(
   { value, onChange, onSubmit, onKeyDown, top, children, ...props },
@@ -22,6 +22,7 @@ const MessageBox = forwardRef(function MessageBox(
     onKeyDown?.(event);
 
     if (
+      !event.defaultPrevented &&
       event.key === "Enter" &&
       !event.shiftKey &&
       // Enter that only confirms a word in an input method.

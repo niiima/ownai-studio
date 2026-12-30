@@ -47,6 +47,18 @@ const WebStepSchema = new mongoose.Schema(
   },
 );
 
+// What the model reads instead of a message and all messages before it.
+const SummarySchema = new mongoose.Schema(
+  {
+    content: { type: String, required: true },
+    engine: { type: String, default: null },
+    createdAt: { type: Date, default: Date.now },
+  },
+  {
+    _id: false,
+  },
+);
+
 const MessageSchema = new mongoose.Schema(
   {
     role: {
@@ -95,6 +107,12 @@ const MessageSchema = new mongoose.Schema(
     cutOff: {
       type: String,
       enum: ["length", "error", null],
+      default: null,
+    },
+
+    // Made by /compact, see lib/llama/compact.js.
+    summary: {
+      type: SummarySchema,
       default: null,
     },
   },

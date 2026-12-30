@@ -12,6 +12,9 @@ const LlamaModelSchema = new mongoose.Schema({
 
   maxTokens: { type: Number, required: true },
 
+  // What the server turned out to have, see lib/llama/realContext.js.
+  realContext: { type: Number, default: null },
+
   createdAt: { type: Date, default: Date.now },
 });
 

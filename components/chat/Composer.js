@@ -1,4 +1,12 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import {
+  useContext,
+  useDeferredValue,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import {
   ArrowUpIcon,
@@ -11,6 +19,7 @@ import { InputGroupButton } from "@/components/ui/input-group";
 import { useMessageScroller } from "@/components/ui/message-scroller";
 
 import useVision from "../../hooks/useVision";
+import { matchCommands, readCommand } from "../../lib/chat/commands";
 import { contextOf, roomForMessages } from "../../lib/chat/contextSize";
 import { MAX_FILES } from "../../lib/files/fileRules";
 import { readFile } from "../../lib/files/readFile";
@@ -19,6 +28,8 @@ import ChatContext from "../../context/ChatContext";
 
 import SettingsDialog from "../SettingsDialog";
 
+import CommandMenu, { optionId } from "./CommandMenu";
+import ContextBar from "./ContextBar";
 import FileList from "./FileList";
 import MessageBox from "./MessageBox";
 import ModelPicker from "./ModelPicker";
@@ -28,7 +39,7 @@ const EMPTY = { text: "", files: [] };
 const isEmpty = ({ text, files }) => !text && !files.length;
 
 // What is wrong with sending these files to this model, if anything.
-function fileProblem(files, pane, vision, engines) {
+function fileProblem(files, pane, vision, engines, room) {
   const hasImages = files.some((file) => file.kind === "image");
 
   if (hasImages && canSeeImages(vision, pane.engine.key) === false) {
@@ -51,7 +62,7 @@ function fileProblem(files, pane, vision, engines) {
     0
   );
 
-  if (tokens > roomForMessages(contextOf(pane))) {
+  if (tokens > room) {
     return {
       text: files.some((file) => file.kind === "text")
         ? "This is more than the model can read at once. It will only get the beginning of each file."
@@ -70,6 +81,9 @@ function fileProblem(files, pane, vision, engines) {
  * pane: see usePane.
  * addFilesRef: gets a function that adds a list of files.
  * autoFocus: only in the chat in use, when two are open.
+ * context: see useContextUse.
+ * canCompact: there is something for /compact to summarize.
+ * onCommand: runs { name, argument }, except for web search.
  * isAnswering: this chat is being answered.
  * isBusy: the same, or its message is still being saved.
  */
@@ -80,6 +94,9 @@ export default function Composer({
   autoFocus,
   isAnswering,
   isBusy,
+  context,
+  canCompact,
+  onCommand,
   onSend,
   onStop,
 }) {
@@ -110,12 +127,89 @@ export default function Composer({
     pane.engine.key
   );
 
-  const problem = fileProblem(files, pane, vision, engines);
+  const problem = fileProblem(
+    files,
+    pane,
+    vision,
+    engines,
+    context.use?.room ?? roomForMessages(contextOf(pane)),
+  );
+
+  // ==========================================
+  // COMMANDS
+  // ==========================================
+
+  const menuId = useId();
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  // The text for which Escape closed the menu.
+  const [closedFor, setClosedFor] = useState(null);
+
+  const commands = text === closedFor ? [] : matchCommands(text);
+  const active = commands[Math.min(activeIndex, commands.length - 1)];
+
+  const runCommand = ({ name, argument = "" }) => {
+    const refusal =
+      name === "compact" &&
+      (isBusy
+        ? "Wait until the answer is finished, then compact the chat."
+        : !canCompact && "There is nothing to compact yet.");
+
+    if (refusal) {
+      setErrors([refusal]);
+      return;
+    }
+
+    updateDraft(() => ({ text: "" }));
+    setErrors([]);
+
+    if (name === "web") pane.changeWebAccess(!pane.webAccess);
+    else onCommand({ name, argument });
+  };
+
+  const handleKeyDown = (event) => {
+    if (!active || event.nativeEvent.isComposing) return;
+
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+
+    if (step) {
+      setActiveIndex(
+        (commands.indexOf(active) + step + commands.length) % commands.length,
+      );
+    } else if (event.key === "Enter" && !event.shiftKey) {
+      runCommand(active);
+    } else if (event.key === "Tab" && !event.shiftKey) {
+      updateDraft(() => ({ text: `/${active.name} ` }));
+    } else if (event.key === "Escape") {
+      setClosedFor(text);
+    } else {
+      return;
+    }
+
+    event.preventDefault();
+  };
+
+  // What the message adds to the context.
+  const draftText = useDeferredValue(text);
+  const { count } = context;
+
+  const draftTokens = useMemo(
+    () => (readCommand(draftText) ? 0 : count(draftText)),
+    [draftText, count],
+  );
+
+  const draftSize =
+    draftTokens + files.reduce((total, file) => total + (file.tokens || 0), 0);
+
+  const isModelGone =
+    pane.chat &&
+    !engines.some((engine) => engine.key === pane.chat.currentEngine);
 
   const canSend =
     Boolean(text.trim() || files.length) &&
     !files.some((file) => file.isReading) &&
     !problem?.isBlocking &&
+    Boolean(pane.engine.key) &&
     !isBusy;
 
   useEffect(() => {
@@ -199,6 +293,13 @@ export default function Composer({
   };
 
   const handleSend = async () => {
+    const command = readCommand(text);
+
+    if (command) {
+      runCommand(command);
+      return;
+    }
+
     if (!canSend) return;
 
     updateDraft(() => EMPTY);
@@ -216,15 +317,33 @@ export default function Composer({
 
   return (
     <div className="shrink-0 px-4 pt-2 pb-4">
-      <div className="mx-auto w-full max-w-3xl">
+      <div className="relative mx-auto w-full max-w-3xl">
+        {active && (
+          <CommandMenu
+            id={menuId}
+            commands={commands}
+            active={active}
+            onPick={runCommand}
+          />
+        )}
+
         <MessageBox
           ref={inputRef}
           value={text}
-          onChange={(value) => updateDraft(() => ({ text: value }))}
+          onChange={(value) => {
+            setActiveIndex(0);
+            setClosedFor(null);
+            updateDraft(() => ({ text: value }));
+          }}
+          onKeyDown={handleKeyDown}
           onSubmit={handleSend}
           onPaste={handlePaste}
-          placeholder="Ask anything..."
+          placeholder="Ask anything, or type / for commands"
           aria-label="Message"
+          aria-controls={active ? menuId : undefined}
+          aria-activedescendant={
+            active ? optionId(menuId, active.name) : undefined
+          }
           top={
             files.length > 0 && (
               <FileList
@@ -285,11 +404,23 @@ export default function Composer({
             onSettings={() => setIsSettingsOpen(true)}
           />
 
+          <div className="ml-auto" />
+
+          <ContextBar
+            context={context}
+            draft={draftSize}
+            onCompact={
+              canCompact && !isBusy
+                ? () => runCommand({ name: "compact" })
+                : undefined
+            }
+          />
+
           {isAnswering ? (
             <InputGroupButton
               variant="secondary"
               size="icon-sm"
-              className="ml-auto shrink-0 rounded-full"
+              className="shrink-0 rounded-full"
               title="Stop"
               aria-label="Stop"
               onClick={onStop}
@@ -300,7 +431,7 @@ export default function Composer({
             <InputGroupButton
               variant="default"
               size="icon-sm"
-              className="ml-auto shrink-0 rounded-full"
+              className="shrink-0 rounded-full"
               title="Send"
               aria-label="Send"
               disabled={!canSend}
@@ -328,6 +459,14 @@ export default function Composer({
               {error}
             </p>
           ))}
+
+          {isModelGone && (
+            <p className="m-0 px-3.5 pt-2 text-muted-foreground wrap-anywhere">
+              {pane.engine.key
+                ? `${pane.chat.currentEngine} is no longer in your models, so ${pane.engine.name} answers here.`
+                : "There is no model. Add one in the model settings."}
+            </p>
+          )}
 
           {problem && (
             <p className="m-0 px-3.5 pt-2 text-muted-foreground">

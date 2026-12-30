@@ -84,6 +84,8 @@ export default function MyPage() {
     sendMessage,
     editMessage,
     regenerate,
+    compact,
+    undoCompact,
     retry,
     stop,
     dismissNotice,
@@ -375,6 +377,12 @@ export default function MyPage() {
                   editMessage(pane, messageId, message)
                 }
                 onRegenerate={(messageId) => regenerate(pane, messageId)}
+                onUndoCompact={(messageId) => undoCompact(chatId, messageId)}
+                onCommand={({ name, argument }) =>
+                  name === "new"
+                    ? handleNewChat(pane.project?._id || null)
+                    : compact(pane, argument)
+                }
                 onRetry={() => retry(pane)}
                 onStop={() => stop(chatId)}
                 onDismissNotice={() => dismissNotice(chatId)}

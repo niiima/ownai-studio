@@ -8,7 +8,7 @@ import {
 import ChatContext from "../context/ChatContext";
 
 import { contextOf } from "../lib/chat/contextSize";
-import { buildSystemPrompt } from "../lib/chat/buildSystemPrompt";
+import { instructionsOf } from "../lib/chat/buildSystemPrompt";
 import { readCompletion } from "../lib/chat/readCompletion";
 import { putStep } from "../lib/web/webSteps";
 import { logError } from "../lib/logError";
@@ -46,6 +46,7 @@ export default function useChat() {
    *                everything after it
    *   edited       { content, files }, not saved yet
    *   reasoning, content, web
+   *   isCompacting, part   for /compact, instead of an answer
    */
   const [streams, setStreams] = useState({});
 
@@ -76,12 +77,7 @@ export default function useChat() {
     const { engine, AIstate } = source;
     const { maxContext, maxReply } = contextOf(source);
 
-    const system = buildSystemPrompt({
-      mode: AIstate.mode,
-      act: AIstate.act,
-      projectInstructions: source.project?.instructions,
-      systemPrompt: source.systemPrompt,
-    });
+    const system = instructionsOf(source);
 
     return {
       model: engine.key,
@@ -90,10 +86,11 @@ export default function useChat() {
         ...(system
           ? [{ role: "system", content: system }]
           : []),
-        ...history.map(({ role, content, files }) => ({
+        ...history.map(({ role, content, files, summary }) => ({
           role,
           content,
           files,
+          summary: summary && { content: summary.content },
         })),
       ],
 
@@ -161,11 +158,15 @@ export default function useChat() {
         const { type, messageId, content, files } = event.job;
 
         stream = {
-          replaceFrom: type === "answer" ? undefined : messageId,
+          replaceFrom: ["answer", "compact"].includes(type)
+            ? undefined
+            : messageId,
           edited: type === "edit" ? { content, files } : undefined,
           reasoning: event.reasoning,
           content: event.content,
           web: event.web,
+          isCompacting: type === "compact",
+          part: event.part,
         };
 
         // Stop was pressed before the server knew this answer.
@@ -182,6 +183,10 @@ export default function useChat() {
       } else if (event.type === "saved") {
         // "done" follows at once. Until then it would be there twice.
         savedAnswer = event;
+      } else if (event.type === "part") {
+        stream = { ...stream, part: event.part };
+
+        draw();
       } else if (event.type === "web") {
         stream = { ...stream, web: putStep(stream.web, event.step) };
 
@@ -423,6 +428,83 @@ export default function useChat() {
       return generate(source, job, history, reader);
     });
 
+  /*
+   * /compact: from now on the model reads a summary instead of the
+   * messages so far. focus: what the person wants to keep.
+   */
+  const compact = (source, focus = "") =>
+    canAsk(source) &&
+    exclusively(source.chatId, async (reader) => {
+      const { chatId, messages, engine } = source;
+      const { signal } = reader.controller;
+
+      setNotice(chatId, null);
+      setStream(chatId, { isCompacting: true });
+
+      try {
+        const response = await fetch(ANSWER_API, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            chatId,
+            model: engine.key,
+            max_context: contextOf(source).maxContext,
+            job: {
+              type: "compact",
+              messageId: messages.at(-1)._id,
+              focus,
+            },
+            messages: messages.map(({ role, content, files, summary }) => ({
+              role,
+              content,
+              // A summary only names the images.
+              files: files?.map(({ kind, name, text }) => ({
+                kind,
+                name,
+                text,
+              })),
+              summary: summary && { content: summary.content },
+            })),
+          }),
+          signal,
+        });
+
+        const { notice } = await follow(chatId, response, reader);
+
+        if (notice) setNotice(chatId, notice);
+
+        await refreshChat(chatId);
+      } catch (error) {
+        if (signal.aborted) return;
+
+        logError("compact:", error);
+        setNotice(chatId, {
+          text: `This chat could not be compacted. ${error.message}`,
+          canRetry: false,
+        });
+      }
+    });
+
+  // The model reads the messages themselves again.
+  const undoCompact = async (chatId, messageId) => {
+    try {
+      const response = await fetch(
+        `/api/chats/${chatId}/summary?messageId=${messageId}`,
+        { method: "DELETE" },
+      );
+
+      if (!response.ok) throw new Error((await response.json()).message);
+
+      await refreshChat(chatId);
+    } catch (error) {
+      logError("undoCompact:", error);
+      setNotice(chatId, {
+        text: `The summary was not undone. ${error.message}`,
+        canRetry: false,
+      });
+    }
+  };
+
   const retry = (source) =>
     run(
       source,
@@ -458,6 +540,8 @@ export default function useChat() {
     sendMessage,
     editMessage,
     regenerate,
+    compact,
+    undoCompact,
     retry,
     stop,
     dismissNotice,

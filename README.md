@@ -10,6 +10,7 @@ A self-hosted chat app for local language models. It runs on **Next.js** and **R
 
 - Answers stream in as the model writes them. You can stop one, regenerate the last one, or edit a message and send it again. Resending replaces everything after that message.
 - Send images, PDFs and text files with a message: choose them, paste them, or drop them on the chat. See [Files](#files).
+- A bar in the message box shows how full the model's context is, and `/compact` makes room in a long chat. See [Long chats](#long-chats).
 - The model can search the web and read pages while it answers. The globe in the message box turns this on for a chat. See [Web search](#web-search).
 - Markdown with tables, highlighted code and copy buttons, or plain text.
 - The model's reasoning, when it sends any, can be shown or hidden.
@@ -141,8 +142,9 @@ Browser ── Next.js API routes ──┬── MongoDB    chats, messages, pr
 | `/api/chats/:chatId/messages` | GET, POST | Read or save messages. `replaceFrom` first removes that message and all later ones |
 | `/api/projects` | GET, POST | List or create projects |
 | `/api/projects/:projectId` | PATCH, DELETE | Change a project, or delete it with its chats. DELETE needs `{ name, chatCount }`: its name, and how many chats it has |
-| `/api/generate-chat-completion` | POST, GET, DELETE | Start, follow or stop the answer of a chat |
+| `/api/generate-chat-completion` | POST, GET, DELETE | Start, follow or stop the answer or the summary of a chat |
 | `/api/files` | POST | Read the text in a PDF or text file. Nothing is saved |
+| `/api/context` | GET, DELETE | The real context size of a model, or forget it |
 | `/api/vision` | GET | Which models can see images |
 | `/api/import/claude` | POST | Add chats and projects that were read from a Claude export |
 | `/api/backup` | GET, POST | Download a backup, or add what is missing from one |
@@ -168,6 +170,22 @@ The server saves the answer, so it is not lost when the page is reloaded or clos
 A file must fit in the model's context, together with the chat and the answer. Of a longer file, the model gets only the beginning, and the message box says so.
 
 A message can have up to 10 files. They are saved inside the chat, so backups include them, and deleting the chat deletes them. A chat holds about 15 MB.
+
+## Long chats
+
+The bar in the message box shows how much of the room for messages is used. Click it for the details. When a chat is too long, the oldest messages are no longer sent, and a line in the chat shows where that starts. The numbers are estimates.
+
+Type `/` in the message box for the commands:
+
+| Command | What it does |
+| --- | --- |
+| `/compact` | The model summarizes the chat, and from then on reads the summary instead of the messages before it. Add what matters most to you, such as `/compact keep the prices` |
+| `/new` | Starts a new chat |
+| `/web` | Turns web search on or off in this chat |
+
+`/compact` deletes nothing. The messages stay in the chat, you can read the summary, and **Undo** makes the model read the messages again.
+
+The context size comes from the model server when it tells it, or from its error the first time that a chat is too long. If you start the server with a larger context later, click **Check again** in the details of the bar. A high `max_response_tokens` leaves less room for messages, up to half of the context.
 
 ## Web search
 

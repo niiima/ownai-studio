@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { buildMessages } from "../lib/chat/buildMessages.js";
+import { buildMessages, fitMessages } from "../lib/chat/buildMessages.js";
 import { buildSystemPrompt } from "../lib/chat/buildSystemPrompt.js";
 import { contextOf, roomForMessages } from "../lib/chat/contextSize.js";
 import { countTokens } from "../lib/chat/countTokens.js";
@@ -57,7 +57,7 @@ test("the oldest messages are dropped, system and newest are kept", () => {
 test("the newest message is kept even when it is too long", () => {
   const result = buildMessages({
     messages: [user("old"), assistant("old"), user(long)],
-    maxContext: 32000,
+    maxContext: 2048,
   });
 
   assert.equal(result.length, 1);
@@ -123,7 +123,7 @@ test("the beginning of a file that is too long is kept, and fits", () => {
 
 test("a very large reply limit leaves half of the context", () => {
   assert.equal(
-    roomForMessages({ maxContext: 256000, maxReply: 100_000 }),
+    roomForMessages({ maxContext: 8192, maxReply: 100_000 }),
     3840,
   );
 });
@@ -160,4 +160,31 @@ test("the system prompt goes from general to specific", () => {
 
 test("without any instructions there is no system prompt", () => {
   assert.equal(buildSystemPrompt({ mode: "", act: "", systemPrompt: " " }), "");
+});
+
+test("messages that do not fit are counted", () => {
+  const messages = [user(`first ${long}`), assistant("old"), user("newest")];
+  const size = { maxContext: 4096, maxReply: 1024 };
+
+  assert.equal(fitMessages({ messages, ...size }).leftOut, 2);
+  assert.equal(fitMessages({ messages: messages.slice(2), ...size }).leftOut, 0);
+});
+
+test("a summary takes the place of the messages it covers", () => {
+  const { messages, leftOut } = fitMessages({
+    messages: [
+      system("Be brief."),
+      user("old question"),
+      { ...assistant("old answer"), summary: { content: "Older." } },
+      user("second"),
+      { ...assistant("second answer"), summary: { content: "They said hi." } },
+      user("newest"),
+    ],
+  });
+
+  assert.equal(leftOut, 0);
+  assert.equal(messages.length, 2);
+  assert.match(messages[0].content, /^Be brief\.[\s\S]*They said hi\.$/);
+  assert.doesNotMatch(messages[0].content, /Older/);
+  assert.deepEqual(messages[1], { role: "user", content: "newest" });
 });

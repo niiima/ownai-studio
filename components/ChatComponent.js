@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useCallback,
   useContext,
   useEffect,
@@ -32,6 +33,8 @@ import {
   MessageScrollerViewport,
 } from "@/components/ui/message-scroller";
 
+import useContextUse from "../hooks/useContextUse";
+
 import ChatContext from "../context/ChatContext";
 import UIContext from "../context/UIContext";
 
@@ -40,6 +43,7 @@ import acts from "./Settings/acts";
 import ProjectIcon from "./Sidebar/ProjectIcon";
 import ChatMessage from "./chat/ChatMessage";
 import Composer from "./chat/Composer";
+import { LeftOutMark, SummaryMark } from "./chat/ContextMark";
 
 // Keeps one function for the memoized messages.
 function useStableCallback(callback) {
@@ -263,10 +267,21 @@ function Conversation({
   onEdit,
   onRegenerate,
   onRetry,
+  onUndoCompact,
+  onCommand,
   onStop,
   onDismissNotice,
 }) {
   const { messages, showReasoning } = pane;
+
+  const context = useContextUse(pane);
+  const { firstRead } = context.use || {};
+
+  const lastSummary = messages.findLast((message) => message.summary)?._id;
+
+  // Only after an answer: a question still needs its own words.
+  const canCompact =
+    messages.at(-1)?.role === "assistant" && !messages.at(-1).summary;
 
   const addFilesRef = useRef(null);
   const [isDropTarget, setIsDropTarget] = useState(false);
@@ -366,22 +381,42 @@ function Conversation({
               open sections would close and the page would jump.
             */}
             {shown.map((message, index) => (
-              <ChatMessage
-                key={index}
-                message={message}
-                markdown={markdown}
-                showReasoning={showReasoning}
-                isLast={index === visible.length - 1}
-                disabled={isBusy}
-                onEdit={handleEdit}
-                onRegenerate={handleRegenerate}
-              />
+              <Fragment key={index}>
+                {firstRead && message._id === firstRead && <LeftOutMark />}
+
+                <ChatMessage
+                  message={message}
+                  markdown={markdown}
+                  showReasoning={showReasoning}
+                  isLast={index === visible.length - 1}
+                  disabled={isBusy}
+                  onEdit={handleEdit}
+                  onRegenerate={handleRegenerate}
+                />
+
+                {message.summary && (
+                  <SummaryMark
+                    summary={message.summary}
+                    markdown={markdown}
+                    isCurrent={message._id === lastSummary}
+                    onUndo={
+                      message._id === lastSummary && !isBusy
+                        ? () => onUndoCompact(message._id)
+                        : undefined
+                    }
+                  />
+                )}
+              </Fragment>
             ))}
 
             {answer && !hasAnswerText && (
               <Marker role="status">
                 <MarkerContent className="chat-shimmer">
-                  {answer.reasoning
+                  {answer.isCompacting
+                    ? answer.part > 1
+                      ? `Compacting this long chat, part ${answer.part}…`
+                      : "Compacting this chat…"
+                    : answer.reasoning
                     ? "Thinking…"
                     : isQueued
                       ? "Waiting for the model, which may finish the other answer first…"
@@ -421,6 +456,9 @@ function Conversation({
         autoFocus={isFocused}
         isAnswering={Boolean(answer)}
         isBusy={isBusy}
+        context={context}
+        canCompact={canCompact}
+        onCommand={onCommand}
         onSend={onSend}
         onStop={onStop}
       />

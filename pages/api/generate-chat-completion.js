@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 import { addMessage } from "../../lib/chat/addMessage";
 import { buildMessages } from "../../lib/chat/buildMessages";
+import { saveSummary } from "../../lib/chat/saveSummary";
 import { readFiles } from "../../lib/files/fileRules";
 import {
   answeringChatIds,
@@ -12,11 +13,15 @@ import {
   stopAnswer,
   watchAnswer,
 } from "../../lib/llama/answers";
+import { compact } from "../../lib/llama/compact";
+import { learnContext, realContext } from "../../lib/llama/realContext";
 import { serverOfModel } from "../../lib/llama/serverOfModel";
 import { streamFitted } from "../../lib/llama/streamFitted";
 import { canSeeImages, loadVision } from "../../lib/llama/vision";
 import { streamWithWeb } from "../../lib/web/streamWithWeb";
 import { createWebTools } from "../../lib/web/webTools";
+
+const MAX_FOCUS_LENGTH = 1000;
 
 const hasImages = (message) =>
   Boolean(message?.files?.some((file) => file.kind === "image"));
@@ -45,6 +50,32 @@ function sendAnswer(res, answer) {
   res.on("close", unwatch);
 }
 
+/*
+ * What the app was told, or less when the server has less. Without a
+ * known size the server says so itself, see streamFitted.js.
+ */
+async function contextFor(serverUrl, model, told = 256000) {
+  const real = await realContext(serverUrl, model);
+
+  return real ? Math.min(real, told) : told;
+}
+
+// What compact() needs.
+async function readCompactRequest({ model, messages, max_context, job }) {
+  const serverUrl = await serverOfModel(model);
+
+  return {
+    serverUrl,
+    request: {
+      messages,
+      model,
+      focus: job.focus,
+      maxContext: await contextFor(serverUrl, model, max_context ?? undefined),
+      onContext: (size) => learnContext(serverUrl, model, size),
+    },
+  };
+}
+
 // What generate() needs to ask the model server, or { problem }.
 async function readRequest(body) {
   const { chatId, job, messages, max_context, web_access, ...rest } = body;
@@ -67,7 +98,12 @@ async function readRequest(body) {
     stream: web_access === true ? streamWithWeb : streamFitted,
     payload: {
       webTools: web_access === true ? createWebTools({ messages }) : undefined,
-      maxContext: max_context ?? undefined,
+      maxContext: await contextFor(
+        serverUrl,
+        body.model,
+        max_context ?? undefined,
+      ),
+      onContext: (size) => learnContext(serverUrl, body.model, size),
       messagesFor: (maxContext) =>
         buildMessages({
           messages,
@@ -86,15 +122,29 @@ async function readRequest(body) {
 
 // Only what the job needs, or { problem }.
 function readJob(job) {
-  const { type, messageId } = job || {};
+  const { type, messageId, focus } = job || {};
 
   if (type === "answer") return { job: { type } };
 
-  if (!["regenerate", "edit"].includes(type) || typeof messageId !== "string") {
+  if (!["regenerate", "edit", "compact"].includes(type) || typeof messageId !== "string") {
     return { problem: "This is not a job for an answer" };
   }
 
   if (type === "regenerate") return { job: { type, messageId } };
+
+  if (type === "compact") {
+    if (!mongoose.isObjectIdOrHexString(messageId)) {
+      return { problem: "This is not a message of a chat" };
+    }
+
+    return {
+      job: {
+        type,
+        messageId,
+        focus: String(focus ?? "").slice(0, MAX_FOCUS_LENGTH),
+      },
+    };
+  }
 
   const { files, problem } = readFiles(job.files);
   const content = String(job.content ?? "");
@@ -134,7 +184,9 @@ async function start(req, res) {
   let request;
 
   try {
-    request = await readRequest(req.body);
+    request = await (job.type === "compact"
+      ? readCompactRequest({ ...req.body, job })
+      : readRequest(req.body));
   } catch (error) {
     release(answer);
     throw error;
@@ -147,6 +199,19 @@ async function start(req, res) {
   }
 
   sendAnswer(res, answer);
+
+  if (job.type === "compact") {
+    return compact(answer, {
+      ...request,
+      save: async (content) => {
+        const summary = { content, engine: model };
+
+        if (!(await saveSummary(chatId, job.messageId, summary))) {
+          throw new Error("Its last message no longer exists.");
+        }
+      },
+    });
+  }
 
   await generate(answer, {
     ...request,
@@ -162,7 +227,7 @@ async function start(req, res) {
 }
 
 /*
- * POST             starts an answer and streams it
+ * POST             starts an answer, or /compact, and streams it
  * GET              { chatIds } of the chats being answered
  * GET ?chatId=     streams an answer from its beginning
  * DELETE ?chatId=  stops an answer. What there is of it is saved
