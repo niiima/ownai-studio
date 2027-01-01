@@ -13,6 +13,7 @@ A self-hosted chat app for local language models. It runs on **Next.js** and **R
 - A bar in the message box shows how full the model's context is, and `/compact` makes room in a long chat. See [Long chats](#long-chats).
 - The model can search the web and read pages while it answers. The globe in the message box turns this on for a chat. See [Web search](#web-search).
 - The model can run commands in one folder that you choose. Each one waits until you approve it. See [Run commands](#run-commands).
+- Add a project from a ZIP or from GitHub, install its packages in a container, and open it. See [Projects from a ZIP or GitHub](#projects-from-a-zip-or-github).
 - Markdown with tables, highlighted code and copy buttons, or plain text.
 - The model's reasoning, when it sends any, can be shown or hidden.
 - Persian and other right-to-left text is detected per message.
@@ -186,6 +187,8 @@ Browser ── Next.js API routes ──┬── MongoDB    chats, messages, pr
 | `/api/commands/decide` | POST | `{ chatId, id, approve, always }`: approve or deny a command that is waiting. `always` is `"answer"` or `"chat"`, to approve the next ones too. Admins only, in their own chats |
 | `/api/commands/always?chatId=` | GET, DELETE | Whether the commands of a chat run without asking, and asking again. Admins only, in their own chats |
 | `/api/commands/preview` | GET, POST, DELETE | What can be previewed and what runs, start `{ dir }`, and stop. Admins only, on the computer that runs the app |
+| `/api/commands/import?name=` | POST | Add a project to the folder: a ZIP as the body, or `{ link }` to a public GitHub repository. Admins only, on the computer that runs the app |
+| `/api/commands/install` | GET, POST, DELETE | What can be installed and what runs, start `{ dir, steps }`, and stop. Admins only, on the computer that runs the app |
 | `/api/commands/check` | GET | Whether Docker is ready to run commands. Admins only |
 | `/api/files` | POST | Read the text in a PDF or text file. Nothing is saved |
 | `/api/context` | GET, DELETE | The real context size of a model, or forget it |
@@ -278,11 +281,25 @@ An approved command runs in a new Docker container, which is removed afterwards.
 - It can leave files there that do harm when **you** run or open them later, such as a script or a git hook. Check what changed first.
 - Files and web pages can contain text that tries to give the model orders. That is why commands and web search can't be on together in a chat.
 
+### Projects from a ZIP or GitHub
+
+With commands on in a chat, you can add a project to the folder:
+
+1. Attach a ZIP to the message box or drop it on the chat, or press **Add project** and enter the link of a public GitHub repository. The project gets a new folder of its own, and nothing of it runs yet.
+2. Press **Install packages**. It shows what will run, such as `npm install` and `npm run build`, and starts when you press **Install**. Large projects take some minutes, and it is ended after 15.
+3. Press **Preview**, or ask the model about the project.
+
+Node.js projects with npm, pnpm or Yarn work. Private repositories, other Git sites, submodules and projects in other languages don't. A ZIP can be up to 200 MB, and 1 GB unpacked. Links, Git data and `node_modules` in it are left out.
+
+Installing runs code of the project and its packages. It runs in a container that sees only that project, and reaches the internet but not this computer or your network. It can read and send everything in the project, so take passwords and keys out first. Only install projects that you trust that far.
+
 ### Preview
 
-When there is a website or a Node.js app in the folder, or in a folder right inside it, **Preview** above the message box runs it and opens it in a new tab. It looks for a start script in `package.json`, then for `app.js`, `server.js`, `index.js` or `main.js`, and then for `index.html`.
+When there is a website or a Node.js app in the folder, or in a folder right inside it, **Preview** above the message box runs it and opens it in a new tab. It looks for a start script in `package.json`, then for `app.js`, `server.js`, `index.js` or `main.js`, and then for `index.html`. Once its packages are installed, it also uses the `preview` and `dev` scripts of tools such as Vite.
 
 The preview runs in a container like the commands, without internet, and can't change your files. Only this computer can open it. It ends when you press **Stop**, when you close OwnAI Studio, or after an hour, and it goes on while the screen is locked. Stop it and start it again to see changes in a server. There is one preview at a time.
+
+A project that needs the internet, a database or another server does not work in the preview, and neither does one that saves files in its own folder, such as uploads or an SQLite database. Next.js works after **Install packages** has built it.
 
 The page itself runs in your browser, where it can reach the internet. Don't type passwords into it.
 
@@ -342,7 +359,7 @@ To use it from other devices on a network that you trust, an admin allows it und
 
 An image from a website, in a message, loads only after you click it. Its address could carry text from your chat.
 
-Chats go only to your MongoDB and llama.cpp servers. With web search on, the model's search words also go to the search service, and the sites it opens see your internet address. Commands that the model asks for run only after an admin approves them, one by one or for a whole chat, in a container without internet, see [Run commands](#run-commands). The fonts are part of the app, so the page loads nothing from other sites for them.
+Chats go only to your MongoDB and llama.cpp servers. With web search on, the model's search words also go to the search service, and the sites it opens see your internet address. Commands that the model asks for run only after an admin approves them, one by one or for a whole chat, in a container without internet, see [Run commands](#run-commands). Adding a project from a link downloads it from GitHub, and installing its packages gives that container internet, see [Projects from a ZIP or GitHub](#projects-from-a-zip-or-github). The fonts are part of the app, so the page loads nothing from other sites for them.
 
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
 

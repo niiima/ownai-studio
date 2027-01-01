@@ -419,6 +419,27 @@ test("finds what can be previewed", async () => {
   ]);
 });
 
+test("an app of Vite can be previewed once it has its packages", async () => {
+  const folder = path.join(root, "vite");
+  const vite = path.join(folder, "app");
+  const command = async () => (await previewTargets(folder))[0]?.command;
+
+  mkdirSync(vite, { recursive: true });
+  writeFileSync(path.join(vite, "index.html"), "");
+  writeFileSync(
+    path.join(vite, "package.json"),
+    JSON.stringify({ scripts: { dev: "vite", preview: "vite preview" } }),
+  );
+
+  assert.equal(await command(), undefined);
+
+  mkdirSync(path.join(vite, "node_modules"));
+  assert.equal(await command(), "npm run dev");
+
+  mkdirSync(path.join(vite, "dist"));
+  assert.equal(await command(), "npm run preview");
+});
+
 test("finds the port that an app listens on", () => {
   const line = (port, state) =>
     `   0: 0100007F:${port.toString(16).toUpperCase().padStart(4, "0")} 00000000:0000 ${state} 00000000:00000000`;

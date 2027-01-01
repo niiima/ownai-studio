@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { logError } from "../../lib/logError";
 import { sendJson } from "../../lib/sendJson";
 
+import ProjectTools from "./ProjectTools";
+
 const PREVIEW_API = "/api/commands/preview";
 
 // A preview can end by itself.
@@ -35,11 +37,12 @@ function openTab() {
 
 /*
  * Above the message box, for admins: whether commands run without asking,
- * and the preview of what is in the folder.
+ * the preview of what is in the folder, and adding projects to it.
  *
  * commands: those of the answer being written. They can change both.
+ * changes: { count, dir } of the projects that were added or installed.
  */
-export default function CommandBar({ pane, commands }) {
+export default function CommandBar({ pane, commands, changes, onChanged }) {
   const { chatId, runCommands, canRunCommands } = pane;
 
   const [scope, setScope] = useState(null);
@@ -49,8 +52,12 @@ export default function CommandBar({ pane, commands }) {
   const [isStarting, setIsStarting] = useState(false);
   const [problem, setProblem] = useState(null);
 
-  const progress = commands?.map(({ status }) => status).join() ?? "none";
+  const progress = `${changes.count} ${commands?.map(({ status }) => status).join() ?? "none"}`;
   const isOpen = preview?.status === "running";
+
+  useEffect(() => {
+    if (changes.count) setChosen(changes.dir);
+  }, [changes]);
 
   useEffect(() => {
     if (!runCommands || !chatId) return setScope(null);
@@ -141,7 +148,9 @@ export default function CommandBar({ pane, commands }) {
   const isShown = isOpen || isStarting;
   const canStart = runCommands && target && !isShown;
 
-  if (!scope && !isShown && !canStart && !problem) return null;
+  const canAdd = canRunCommands && runCommands;
+
+  if (!scope && !isShown && !canAdd && !problem) return null;
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-1.5 px-4 pb-2 text-xs text-muted-foreground">
@@ -195,34 +204,38 @@ export default function CommandBar({ pane, commands }) {
         </div>
       )}
 
-      {canStart && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            title={`Runs ${nameOf(target)} without internet, and opens it in a new tab`}
-            onClick={start}
-          >
-            <PlayIcon />
-            Preview
-          </Button>
+      {canAdd && (
+        <ProjectTools progress={progress} onChanged={onChanged}>
+          {canStart && (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                title={`Runs ${nameOf(target)} without internet, and opens it in a new tab`}
+                onClick={start}
+              >
+                <PlayIcon />
+                Preview
+              </Button>
 
-          {targets.length > 1 && (
-            <select
-              aria-label="What to preview"
-              className="h-8 max-w-64 rounded-md border border-border bg-background px-2 text-xs text-foreground"
-              value={target.dir}
-              onChange={(event) => setChosen(event.target.value)}
-            >
-              {targets.map((one) => (
-                <option key={one.dir} value={one.dir}>
-                  {nameOf(one)}
-                </option>
-              ))}
-            </select>
+              {targets.length > 1 && (
+                <select
+                  aria-label="What to preview"
+                  className="h-8 max-w-64 rounded-md border border-border bg-background px-2 text-xs text-foreground"
+                  value={target.dir}
+                  onChange={(event) => setChosen(event.target.value)}
+                >
+                  {targets.map((one) => (
+                    <option key={one.dir} value={one.dir}>
+                      {nameOf(one)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </>
           )}
-        </div>
+        </ProjectTools>
       )}
 
       {canStart && preview?.problem && (

@@ -288,6 +288,13 @@ function Conversation({
     messages.at(-1)?.role === "assistant" && !messages.at(-1).summary;
 
   const addFilesRef = useRef(null);
+
+  // How often a project was added to the folder for commands or installed
+  // there, and the last one. See CommandBar.
+  const [folderChanges, setFolderChanges] = useState({ count: 0, dir: "" });
+  const handleFolderChange = (dir) =>
+    setFolderChanges(({ count }) => ({ count: count + 1, dir }));
+
   const [isDropTarget, setIsDropTarget] = useState(false);
 
   const hasFiles = (event) =>
@@ -366,7 +373,9 @@ function Conversation({
     >
       {isDropTarget && (
         <div className="pointer-events-none absolute inset-2 z-20 flex items-center justify-center rounded-xl border-2 border-dashed border-ring bg-background/80 text-sm font-medium">
-          Drop images, PDFs or text files here
+          {pane.runCommands
+            ? "Drop images, PDFs, text files or a ZIP of a project here"
+            : "Drop images, PDFs or text files here"}
         </div>
       )}
 
@@ -457,12 +466,18 @@ function Conversation({
         <MessageScrollerButton />
       </div>
 
-      <CommandBar pane={pane} commands={answer?.commands} />
+      <CommandBar
+        pane={pane}
+        commands={answer?.commands}
+        changes={folderChanges}
+        onChanged={handleFolderChange}
+      />
 
       <Composer
         pane={pane}
         drafts={drafts}
         addFilesRef={addFilesRef}
+        onProjectAdded={handleFolderChange}
         autoFocus={isFocused}
         isAnswering={Boolean(answer)}
         stopping={stopping}

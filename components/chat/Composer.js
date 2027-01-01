@@ -23,6 +23,7 @@ import useVision from "../../hooks/useVision";
 import { matchCommands, readCommand } from "../../lib/chat/commands";
 import { contextOf, roomForMessages } from "../../lib/chat/contextSize";
 import { MAX_FILES } from "../../lib/files/fileRules";
+import { importProject, isZipFile } from "../../lib/files/importProject";
 import { readFile } from "../../lib/files/readFile";
 import { canSeeImages } from "../../lib/llama/vision";
 import AccountContext from "../../context/AccountContext";
@@ -82,6 +83,7 @@ function fileProblem(files, pane, vision, engines, room) {
  *
  * pane: see usePane.
  * addFilesRef: gets a function that adds a list of files.
+ * onProjectAdded: after a ZIP was put into the folder for commands.
  * autoFocus: only in the chat in use, when two are open.
  * context: see useContextUse.
  * canCompact: there is something for /compact to summarize.
@@ -94,6 +96,7 @@ export default function Composer({
   pane,
   drafts,
   addFilesRef,
+  onProjectAdded,
   autoFocus,
   isAnswering,
   stopping,
@@ -234,6 +237,29 @@ export default function Composer({
     setDraftState(drafts[chatId]);
   };
 
+  const addFilesLabel = pane.runCommands
+    ? "Add images, PDFs, text files or a ZIP of a project"
+    : "Add images, PDFs or text files";
+
+  // A ZIP is not sent to the model. It goes to where commands run.
+  const addProject = async (id, file) => {
+    if (!pane.runCommands) {
+      throw new Error(
+        pane.canRunCommands
+          ? "A ZIP is added as a project for commands. Turn on commands with the terminal button first."
+          : `${file.name}: ZIP files can't be read. Unpack it and add the files you need.`
+      );
+    }
+
+    const { dir } = await importProject({ file });
+
+    updateDraft((previous) => ({
+      files: previous.files.filter((item) => item.id !== id),
+      text: `${previous.text}${previous.text.trim() ? "\n" : ""}The project is in the folder ${dir}. `,
+    }));
+    onProjectAdded(dir);
+  };
+
   const addFiles = async (list) => {
     const chosen = [...list];
     const room = MAX_FILES - drafts[chatId].files.length;
@@ -265,6 +291,11 @@ export default function Composer({
     // One at a time: large photos take a lot of memory.
     for (const { id, source } of added) {
       try {
+        if (isZipFile(source)) {
+          await addProject(id, source);
+          continue;
+        }
+
         const file = await readFile(source);
 
         updateDraft((previous) => ({
@@ -285,6 +316,9 @@ export default function Composer({
   useEffect(() => {
     addFilesRef.current = addFiles;
   });
+
+  // One of them can ask for commands to be turned on.
+  useEffect(() => setErrors([]), [pane.runCommands]);
 
   const handlePaste = (event) => {
     // Copied text can come with a picture of it, as from Word.
@@ -382,8 +416,8 @@ export default function Composer({
           <InputGroupButton
             size="icon-sm"
             className="-ml-1 rounded-full"
-            title="Add images, PDFs or text files"
-            aria-label="Add images, PDFs or text files"
+            title={addFilesLabel}
+            aria-label={addFilesLabel}
             onClick={() => fileInputRef.current.click()}
           >
             <PaperclipIcon />
