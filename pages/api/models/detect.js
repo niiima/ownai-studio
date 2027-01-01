@@ -4,7 +4,8 @@ import {
   MODEL_NAME_PROBLEM,
   serverUrl,
 } from "../../../lib/llama/server.js";
-import { defaultServer } from "../../../lib/llama/serverOfModel.js";
+import { savedServer } from "../../../lib/llama/serverOfModel.js";
+import { fromHere } from "../../../lib/docker.js";
 import { withUser } from "../../../lib/auth/withUser.js";
 
 // { address } → { url, models }: what the server at that address has.
@@ -20,7 +21,7 @@ async function handler(req, res) {
   const address = String(req.body?.address ?? "").trim();
 
   try {
-    const url = serverUrl(address || (await defaultServer()));
+    const url = serverUrl(address || (await savedServer()));
 
     if (!url) {
       return res.status(400).json({
@@ -33,7 +34,7 @@ async function handler(req, res) {
 
     return res
       .status(200)
-      .json({ success: true, url, models: await fetchModels(url) });
+      .json({ success: true, url, models: await fetchModels(url, fromHere) });
   } catch (error) {
     return res.status(502).json({ success: false, message: error.message });
   }

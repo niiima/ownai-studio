@@ -40,7 +40,7 @@ A self-hosted chat app for local language models. It runs on **Next.js** and **R
 
 ## Quick start
 
-You need:
+With [Docker](#docker), you need only Docker and llama.cpp. Without it, you need:
 
 - [Node.js](https://nodejs.org/) 22.12 or later
 - [MongoDB](https://www.mongodb.com/docs/manual/installation/), running locally or reachable by URL
@@ -109,6 +109,33 @@ npm run dev
 Open <http://localhost:3000>, press **New chat**, and choose your model in the message box.
 
 For a production build, run `npm run build` and then `npm start`.
+
+## Docker
+
+Docker runs the app with its own MongoDB and a browser for reading web pages, so you don't install Node.js, MongoDB or Chrome. llama.cpp runs outside Docker, as in [step 3](#3-start-llamacpp), so that it can use your graphics card.
+
+Get [Docker](https://docs.docker.com/get-started/get-docker/), start it, and run this in the folder of the app:
+
+```bash
+docker compose up -d
+```
+
+The first time takes some minutes, or longer on a slow connection, and about 6 GB of disk space. Then open <http://localhost:3000> and make your account.
+
+| To | Run |
+| --- | --- |
+| Stop it. Your chats stay | `docker compose down` |
+| Update it, after `git pull` | `docker compose up -d --build` |
+| See what went wrong | `docker compose logs app` |
+| Set a new password | `docker compose exec app npm run reset-password -- "Sara" --apply` |
+
+**Settings.** You need no `.env`. If there is one, these values are used: `LLAMA_CPP_URL`, `BRAVE_SEARCH_API_KEY`, `SEARXNG_URL`, `ALLOWED_HOSTS`, and `APP_PORT` for another port than 3000. `MONGODB_URI` is not. Run `docker compose up -d` after a change, with `--build` if you changed `ALLOWED_HOSTS`.
+
+**The model server.** Write its address as you do without Docker, such as `http://127.0.0.1:8080`. The app knows that this means your computer and not the container. On Linux without Docker Desktop, a server that listens only on `127.0.0.1` can't be reached from a container: start llama.cpp with `--host 172.17.0.1`, the address of your computer in Docker, or the one that `ip addr show docker0` shows.
+
+**Your chats** are in the Docker volume `ownai-studio_chats`. `docker compose down -v` deletes them for good. The database is separate from a MongoDB that you already use. To bring chats from there, use [Back up and Restore](#backup-and-restore).
+
+**Other devices** can't open the app. To change that, allow it under **Settings**, add `APP_ADDRESS=0.0.0.0` to `.env`, and run `docker compose up -d`. Make the first account before that: it can only be made while the app is closed to the network. Read [Security](#security) first.
 
 ## How it works
 
@@ -236,7 +263,7 @@ An approved command runs in a new Docker container, which is removed afterwards.
 - It can leave files there that do harm when **you** run or open them later, such as a script or a git hook. Check what changed first.
 - Files and web pages can contain text that tries to give the model orders. That is why commands and web search can't be on together in a chat.
 
-Only admins can use this, and only in their own chats. If the app itself runs in a container, it can't start commands.
+Only admins can use this, and only in their own chats. They don't work when the app itself runs in [Docker](#docker).
 
 ## Backup and restore
 
@@ -300,7 +327,7 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Ideas that are not built yet: chat import from apps other than Claude, and Docker setup.
+Ideas that are not built yet: chat import from apps other than Claude.
 
 ## License
 

@@ -1,0 +1,20 @@
+.git
+.github
+.claude
+.next
+.idea
+node_modules
+out
+build
+package-lock.json
+pnpm-lock.yaml
+pnpm-workspace.yaml
+
+# Keys and private chats do not belong in an image
+.env*
+ownai-backup-*
+llamachat-backup-*
+conversations*.json
+conversations*.zip
+projects*.zip
+data-*.zip

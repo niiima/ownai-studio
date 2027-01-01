@@ -1,6 +1,7 @@
 import { dbConnect } from "../../config/db.js";
 import AppSettings from "../../models/AppSettings.js";
 import { sendError } from "../../lib/db/sendError.js";
+import { isInDocker } from "../../lib/docker.js";
 import {
   isModelName,
   MODEL_NAME_PROBLEM,
@@ -9,7 +10,7 @@ import {
 import { isFromThisComputer } from "../../lib/auth/request.js";
 import { DEFAULT_IMAGE } from "../../lib/commands/docker.js";
 import { readFolder } from "../../lib/commands/folder.js";
-import { isImageName } from "../../lib/commands/settings.js";
+import { IN_DOCKER_PROBLEM, isImageName } from "../../lib/commands/settings.js";
 import { withUser } from "../../lib/auth/withUser.js";
 
 /*
@@ -27,6 +28,8 @@ async function readCommands(sent) {
 
   if (!enabled) return { commands: { enabled, image, folder: typed } };
 
+  if (isInDocker()) return { problem: IN_DOCKER_PROBLEM };
+
   const { folder, problem } = await readFolder(typed);
 
   return problem ? { problem } : { commands: { enabled, image, folder } };
@@ -35,7 +38,8 @@ async function readCommands(sent) {
 /*
  * { llamaUrl: as saved, envUrl: what is used while that is empty,
  *   networkAccess: whether other computers may use the app,
- *   commands: { enabled, folder, image, defaultImage } }
+ *   commands: { enabled, folder, image, defaultImage },
+ *   inDocker: whether it is started with Docker }
  * PUT changes the fields that are sent.
  */
 async function handler(req, res) {
@@ -111,6 +115,7 @@ async function handler(req, res) {
         image: settings?.commands?.image || "",
         defaultImage: DEFAULT_IMAGE,
       },
+      inDocker: isInDocker(),
     });
   } catch (error) {
     return sendError(res, "/api/settings", error, "The setting was not saved");
