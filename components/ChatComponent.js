@@ -35,11 +35,11 @@ import {
 
 import useContextUse from "../hooks/useContextUse";
 
+import AccountContext from "../context/AccountContext";
 import ChatContext from "../context/ChatContext";
 import UIContext from "../context/UIContext";
 
 import Logo from "./Logo";
-import acts from "./Settings/acts";
 import ProjectIcon from "./Sidebar/ProjectIcon";
 import ChatMessage from "./chat/ChatMessage";
 import Composer from "./chat/Composer";
@@ -68,9 +68,10 @@ function ChatHeader({
   onClose,
 }) {
   const { aside, setAside, setSettingsOpen } = useContext(UIContext);
+  const { roles } = useContext(AccountContext);
 
   // Nothing for the default one.
-  const actName = act && acts.find(({ value }) => value === act)?.label;
+  const actName = act && roles.find(({ key }) => key === act)?.name;
 
   const label = isMarkdownEnabled
     ? "Show plain text"

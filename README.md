@@ -35,7 +35,8 @@ A self-hosted chat app for local language models. It runs on **Next.js** and **R
 
 **Settings**
 
-- A model, a system prompt, Mode and Act presets, and generation settings for each chat.
+- A model, a system prompt, a role, a Mode preset, and generation settings for each chat.
+- Read and change the text of each role, or add your own, under **Settings**, **Roles**. **Every chat** there is what the model is always told, such as that it runs on your computer. The roles are yours only, and are not in a backup.
 - Both sidebars can be resized or hidden. The left one can also shrink to a slim strip of icons.
 
 ## Quick start
@@ -188,6 +189,7 @@ Browser ── Next.js API routes ──┬── MongoDB    chats, messages, pr
 | `/api/context` | GET, DELETE | The real context size of a model, or forget it |
 | `/api/vision` | GET | Which models can see images |
 | `/api/import/claude` | POST | Add chats and projects that were read from a Claude export |
+| `/api/roles` | PUT, DELETE | Change or add one of your roles, or bring back its original text |
 | `/api/backup` | GET, POST | Download a backup, or add what is missing from one |
 
 The answer is a stream with one JSON object per line:
@@ -254,6 +256,8 @@ The model can ask to run a command, such as listing files, running a script or c
 4. Press the terminal button in the message box, in each chat that may use it.
 
 The model needs tool calling, as for web search.
+
+To have it build something in the folder, choose the role **Sandbox Builder** in the AI settings of the chat.
 
 Each command is shown before it runs, with **Approve** and **Deny**. Nothing runs until you approve it, also when you close the page. A command that nobody decides about within 30 minutes does not run. What ran, and what it printed, is saved in the chat.
 

@@ -144,7 +144,9 @@ test("the settings of a chat win over those of the model", () => {
 
 test("the system prompt goes from general to specific", () => {
   const prompt = buildSystemPrompt({
-    act: "coder",
+    about: "ABOUT",
+    role: "ROLE",
+    commands: "COMMANDS",
     mode: "chat",
     projectInstructions: " PROJECT ",
     systemPrompt: " CHAT ",
@@ -152,14 +154,19 @@ test("the system prompt goes from general to specific", () => {
 
   const parts = prompt.split("\n\n");
 
-  assert.equal(parts.length, 4);
-  assert.match(parts[0], /coding assistant/);
-  assert.match(parts[1], /conversational/);
-  assert.deepEqual(parts.slice(2), ["PROJECT", "CHAT"]);
+  assert.equal(parts.length, 6);
+  assert.match(parts[2], /conversational/);
+  assert.deepEqual(parts.toSpliced(2, 1), [
+    "ABOUT",
+    "ROLE",
+    "PROJECT",
+    "CHAT",
+    "COMMANDS",
+  ]);
 });
 
 test("without any instructions there is no system prompt", () => {
-  assert.equal(buildSystemPrompt({ mode: "", act: "", systemPrompt: " " }), "");
+  assert.equal(buildSystemPrompt({ mode: "", role: "", systemPrompt: " " }), "");
 });
 
 test("messages that do not fit are counted", () => {

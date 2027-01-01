@@ -5,6 +5,7 @@ import Head from "next/head";
 import ConnectionProblem from "../ConnectionProblem";
 import AccountContext from "../../context/AccountContext";
 import useScreenLock from "../../hooks/useScreenLock";
+import { rolesOf } from "../../lib/roles/roles";
 import { sendJson } from "../../lib/sendJson";
 
 import LockScreen from "./LockScreen";
@@ -124,6 +125,7 @@ export default function AccountGate({ children }) {
       isAdmin: account?.user?.role === "admin",
       waiting: account?.waiting || 0,
       canRunCommands: Boolean(account?.canRunCommands),
+      roles: rolesOf(account?.roles),
       refresh,
       signOut,
       lockAfter: account?.lock?.after || 0,

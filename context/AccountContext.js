@@ -5,6 +5,8 @@ import { createContext } from "react";
  * components/account/AccountGate.js. waiting: how many people an admin
  * has to approve.
  *
+ * roles: see rolesOf in lib/roles/roles.js.
+ *
  * lockAfter, lockNow, refreshEverywhere: the screen lock, in minutes or 0,
  * and asking for changes of it in every tab.
  *

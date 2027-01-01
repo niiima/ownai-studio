@@ -26,7 +26,7 @@ export default function usePane(paneId) {
     updateCurrentEngine,
   } = useContext(ChatContext);
 
-  const { canRunCommands } = useContext(AccountContext);
+  const { canRunCommands, roles } = useContext(AccountContext);
 
   const { chatId, chat, messages, isLoading } = panes[paneId];
 
@@ -179,6 +179,8 @@ export default function usePane(paneId) {
     // Only one of the two, see readTools in the API route.
     changeWebAccess: (value) =>
       save({ webAccess: value, ...(value && { runCommands: false }) }),
+
+    roles,
 
     canRunCommands,
     runCommands: Boolean(canRunCommands && chat?.settings?.runCommands),

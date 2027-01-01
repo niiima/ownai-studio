@@ -6,15 +6,17 @@ import { XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ResizeHandle } from "@/components/ui/resize-handle";
 
+import AccountContext from "../../context/AccountContext";
 import UIContext, {
   SETTINGS_SIZE,
   clampSize,
 } from "../../context/UIContext";
 
+import { ABOUT } from "../../lib/roles/roles";
+
 import ChatSettingsControl from "../AI/ChatSettingsControl";
 
 import Select from "./Select";
-import acts from "./acts";
 
 const modes = [
   { value: "", label: "Default" },
@@ -58,6 +60,24 @@ const FieldLabel = styled.span`
   margin-bottom: 5px;
 
   font-size: 0.75rem;
+
+  color: var(--app-muted);
+`;
+
+const RoleText = styled.span`
+  display: block;
+
+  max-height: 8.5em;
+
+  margin-top: 6px;
+
+  overflow-y: auto;
+
+  white-space: pre-wrap;
+
+  font-size: 0.72rem;
+
+  line-height: 1.4;
 
   color: var(--app-muted);
 `;
@@ -245,6 +265,19 @@ export default function SettingsSidebar({
     closeDrawer,
   } = useContext(UIContext);
 
+  const { roles } = useContext(AccountContext);
+
+  const role =
+    focused.AIstate.act &&
+    roles.find(({ key }) => key === focused.AIstate.act);
+
+  const roleOptions = [
+    { value: "", label: "No role" },
+    ...roles
+      .filter(({ key }) => key !== ABOUT)
+      .map(({ key, name }) => ({ value: key, label: name })),
+  ];
+
   const handleResize = (width, isDone) => {
     // Pulled almost shut, it closes.
     if (isDone && width < SETTINGS_SIZE.min / 2) {
@@ -338,16 +371,22 @@ export default function SettingsSidebar({
           </Field>
 
           <Field>
-            <FieldLabel>Act</FieldLabel>
+            <FieldLabel>Role</FieldLabel>
 
             <Select
-              value={focused.AIstate.act || ""}
+              value={role ? role.key : ""}
               onChange={(event) =>
                 focused.changeAct(event.target.value)
               }
             >
-              <Options items={acts} />
+              <Options items={roleOptions} />
             </Select>
+
+            {role && (
+              <RoleText dir="auto" title="Change it under Settings, Roles">
+                {role.text}
+              </RoleText>
+            )}
           </Field>
 
           <div>

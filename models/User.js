@@ -22,6 +22,16 @@ const UserSchema = new mongoose.Schema({
     default: "pending",
   },
 
+  // The roles that the person changed or added, see lib/roles/roles.js.
+  roles: [
+    {
+      _id: false,
+      key: { type: String, required: true },
+      name: { type: String, required: true },
+      text: { type: String, default: "" },
+    },
+  ],
+
   // Only on the account that set the app up. The index makes sure that
   // two people at once cannot both become the first admin.
   founder: { type: Boolean, unique: true, sparse: true },
