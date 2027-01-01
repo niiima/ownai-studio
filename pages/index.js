@@ -7,6 +7,7 @@ import ChatComponent from "../components/ChatComponent";
 import ConnectionProblem from "../components/ConnectionProblem";
 import Notification from "../components/Notification";
 
+import AccountContext from "../context/AccountContext.js";
 import ChatContext, { otherPane } from "../context/ChatContext.js";
 import UIContext from "../context/UIContext.js";
 
@@ -92,8 +93,9 @@ export default function MyPage() {
     dismissNotice,
   } = useChat();
 
-  // Unfinished messages by chat id.
-  const draftsRef = useRef({});
+  // Unfinished messages by chat id, also after the screen was locked.
+  const { kept } = useContext(AccountContext);
+  const draftsRef = useRef(kept.drafts);
 
   // The projects in the sidebar.
   const tree = useProjectTree();

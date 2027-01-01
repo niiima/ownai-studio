@@ -7,13 +7,16 @@ import {
   publicUser,
 } from "../../../lib/auth/accounts.js";
 import { isFromThisComputer } from "../../../lib/auth/request.js";
-import { findUser } from "../../../lib/auth/sessions.js";
+import { findSignedIn } from "../../../lib/auth/sessions.js";
 import { withAccess } from "../../../lib/auth/withUser.js";
 import { sendError } from "../../../lib/db/sendError.js";
 
 /*
  * Who is signed in: { user, waiting, canRunCommands }, where waiting is
  * the number of people an admin has to approve. Or { user: null, needsSetup, isLocal }.
+ *
+ * With a screen lock also lock: { after, left }, in minutes and in
+ * milliseconds. When it is locked: { user, lock: { left: 0, isPinBlocked } }.
  */
 async function handler(req, res) {
   if (req.method !== "GET") {
@@ -24,7 +27,7 @@ async function handler(req, res) {
   }
 
   try {
-    const user = await findUser(req);
+    const { user, left, isLocked, isPinBlocked } = await findSignedIn(req);
 
     res.setHeader("Cache-Control", "no-store");
 
@@ -34,6 +37,14 @@ async function handler(req, res) {
         user: null,
         needsSetup: await needsSetup(),
         isLocal: isFromThisComputer(req),
+      });
+    }
+
+    if (isLocked) {
+      return res.status(200).json({
+        success: true,
+        user: publicUser(user),
+        lock: { left, isPinBlocked },
       });
     }
 
@@ -48,6 +59,7 @@ async function handler(req, res) {
       success: true,
       user: publicUser(user),
       canRunCommands: Boolean(settings?.commands?.enabled),
+      lock: user.lockAfter ? { after: user.lockAfter, left } : null,
       waiting:
         user.role === "admin"
           ? await User.countDocuments({ status: "pending" })

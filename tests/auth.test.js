@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { countAttempt, forgetAttempts } from "../lib/auth/attempts.js";
+import { isPinFormat, readPin, timeLeft } from "../lib/auth/lock.js";
 import { hashPassword, isPassword } from "../lib/auth/passwords.js";
 import {
   isFromThisApp,
@@ -107,6 +108,32 @@ test("attempts run out, and come back after a while", () => {
 
   forgetAttempts("a");
   assert.ok(countAttempt("a", 1, now));
+});
+
+test("a PIN has 4 to 12 digits, from any keyboard", () => {
+  assert.equal(readPin("۱۲۳۴"), "1234");
+  assert.equal(readPin("٠٩12"), "0912");
+  assert.equal(readPin({ $ne: null }), "");
+
+  assert.ok(isPinFormat("0000"));
+  assert.ok(!isPinFormat("123"));
+  assert.ok(!isPinFormat("1234567890123"));
+  assert.ok(!isPinFormat("12a4"));
+  assert.ok(!isPinFormat("1234\n"));
+});
+
+test("the screen locks after the minutes without use", () => {
+  const now = Date.now();
+  const user = { lockAfter: 5 };
+  const ago = (minutes) => new Date(now - minutes * 60 * 1000);
+
+  assert.equal(timeLeft({}, { lastActive: ago(600) }, now), null);
+  assert.equal(timeLeft(user, { lastActive: ago(4) }, now), 60 * 1000);
+  assert.equal(timeLeft(user, { lastActive: ago(5) }, now), 0);
+
+  // It stays locked, and a session from before the lock is locked too.
+  assert.equal(timeLeft(user, { lastActive: ago(0), lockedAt: ago(1) }, now), 0);
+  assert.equal(timeLeft(user, {}, now), 0);
 });
 
 test("answers are listed and stopped per user", () => {
