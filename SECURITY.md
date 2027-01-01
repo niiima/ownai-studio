@@ -14,6 +14,10 @@ Fixes are made on the latest code only. There are no maintained older versions.
 
 The app is meant for local use, or for a network you trust. By default it opens only on the computer it runs on. Users sign in, and see only their own chats. Without HTTPS, passwords and chats are not encrypted on the network. Chats are not encrypted in the database either, so whoever can open it can read them. These alone are not vulnerabilities. Reading the chats of another user through the app is one.
 
-Commands that the model asks for can change and delete everything in the folder that an admin chose, once an admin approves them. That is not a vulnerability. These are: a command that runs without approval, one that differs from what was shown, one that an admin of another chat or a normal user can approve, and one that reaches the internet or files outside the folder. The container is as strong as Docker is.
+Commands that the model asks for can change and delete everything in the folder that an admin chose, once an admin approves them, one by one or all of them for an answer or a chat. That is not a vulnerability. These are: a command that runs when no admin approved it or chose not to be asked, one that runs unasked in another chat or while the screen is locked, one that differs from what was shown, one that an admin of another chat or a normal user can approve, and one that reaches the internet or files outside the folder. The container is as strong as Docker is.
+
+Installing the packages of a project runs code from that project and its packages, with internet. That code can send away what is in the project. These are vulnerabilities: an install that reaches files outside its project, a preview that changes files, either of them reaching this computer or the local network, an install that runs other steps than an admin was shown, and a ZIP or repository that writes outside its new folder. A preview that reaches the internet from its container is one too, but its page runs in the browser, and can.
+
+The screen lock keeps people out who use the browser of someone who is away. It does not protect against someone who can open the database or the files of the computer.
 
 Do not expose the app, MongoDB or llama.cpp to the internet.

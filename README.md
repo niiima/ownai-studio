@@ -12,7 +12,8 @@ A self-hosted chat app for local language models. It runs on **Next.js** and **R
 - Send images, PDFs and text files with a message: choose them, paste them, or drop them on the chat. See [Files](#files).
 - A bar in the message box shows how full the model's context is, and `/compact` makes room in a long chat. See [Long chats](#long-chats).
 - The model can search the web and read pages while it answers. The globe in the message box turns this on for a chat. See [Web search](#web-search).
-- The model can run commands in one folder that you choose. Each one waits until you approve it. See [Run commands](#run-commands).
+- The model can run commands in one folder that you choose. Each one waits until you approve it. You can also approve them all, for an answer or a chat. See [Run commands](#run-commands).
+- Open the website or Node.js app that it made with one click. See [Preview](#preview).
 - Add a project from a ZIP or from GitHub, install its packages in a container, and open it. See [Projects from a ZIP or GitHub](#projects-from-a-zip-or-github).
 - Markdown with tables, highlighted code and copy buttons, or plain text.
 - The model's reasoning, when it sends any, can be shown or hidden.
@@ -33,6 +34,11 @@ A self-hosted chat app for local language models. It runs on **Next.js** and **R
 - Chats are grouped by date. `Ctrl+K` (`Cmd+K` on a Mac) searches their titles and every message, and opens a chat at the message it found.
 - Import your chats from Claude. See [Import from Claude](#import-from-claude).
 - Back up all chats and projects as one file, and restore them from it. See [Backup and restore](#backup-and-restore).
+
+**Accounts**
+
+- Everyone signs in and has their own chats and projects. An admin approves each new account. See [Accounts](#accounts).
+- A PIN can lock the screen when you are away. See [Screen lock](#screen-lock).
 
 **Settings**
 
@@ -108,7 +114,7 @@ You can also list a model in [`model/model.js`](model/model.js), which lets you 
 npm run dev
 ```
 
-Open <http://localhost:3000>, press **New chat**, and choose your model in the message box.
+Open <http://localhost:3000> and make your account. The first one is the [admin](#accounts). Then press **New chat**, and choose your model in the message box.
 
 For a production build, run `npm run build` and then `npm start`.
 
@@ -137,7 +143,7 @@ The first time takes some minutes, or longer on a slow connection, and about 6 G
 
 **Your chats** are in the Docker volume `ownai-studio_chats`. `docker compose down -v` deletes them for good. The database is separate from a MongoDB that you already use. To bring chats from there, use [Back up and Restore](#backup-and-restore).
 
-**Other devices** can't open the app. To change that, allow it under **Settings**, add `APP_ADDRESS=0.0.0.0` to `.env`, and run `docker compose up -d`. Make the first account before that: it can only be made while the app is closed to the network. Read [Security](#security) first.
+**Other devices** can't open the app. To change that, allow it under **Settings**, **Users**, add `APP_ADDRESS=0.0.0.0` to `.env`, and run `docker compose up -d`. Make the first account before that: it can only be made while the app is closed to the network. Read [Security](#security) first.
 
 ## How it works
 
@@ -145,7 +151,7 @@ The first time takes some minutes, or longer on a slow connection, and about 6 G
 Browser ── Next.js API routes ──┬── MongoDB    chats, messages, projects
                                 ├── llama.cpp  /v1/chat/completions
                                 ├── the web    only for chats with web search on
-                                └── Docker     only for commands that an admin approved
+                                └── Docker     only for commands, packages and previews that an admin starts
 ```
 
 | Path | Contents |
@@ -153,12 +159,13 @@ Browser ── Next.js API routes ──┬── MongoDB    chats, messages, pr
 | `pages/index.js` | The only page. Connects the state to the components |
 | `pages/api/` | API routes |
 | `components/chat/`, `Sidebar/`, `Settings/` | The three areas of the screen |
+| `components/account/` | Signing in, and the locked screen |
 | `components/ui/` | Shared building blocks, based on shadcn |
 | `components/ChatPanes.js` | Shows one chat, or two side by side |
 | `context/` | Shared state: chats and projects, layout |
 | `hooks/useChat.js` | Sending, stopping, regenerating and editing |
 | `hooks/usePane.js` | The model and settings of one side |
-| `lib/` | Prompt building, context trimming, chat grouping |
+| `lib/` | What works without React: prompts, answers, accounts, web search, commands, backups |
 | `model/model.js` | The list of models |
 | `models/` | Mongoose schemas |
 | `styles/` | Tailwind, global styles and theme |
@@ -181,6 +188,7 @@ Browser ── Next.js API routes ──┬── MongoDB    chats, messages, pr
 | `/api/chats/search?q=` | GET | Find chats by the text of their messages |
 | `/api/chats/:chatId` | GET, PATCH, DELETE | Read, change or delete a chat |
 | `/api/chats/:chatId/messages` | GET, POST | Read or save messages. `replaceFrom` first removes that message and all later ones |
+| `/api/chats/:chatId/summary?messageId=` | DELETE | Undo `/compact`, so that the model reads the messages again |
 | `/api/projects` | GET, POST | List or create projects |
 | `/api/projects/:projectId` | PATCH, DELETE | Change a project, or delete it with its chats. DELETE needs `{ name, chatCount }`: its name, and how many chats it has |
 | `/api/generate-chat-completion` | POST, GET, DELETE | Start, follow or stop the answer or the summary of a chat |
@@ -191,6 +199,10 @@ Browser ── Next.js API routes ──┬── MongoDB    chats, messages, pr
 | `/api/commands/install` | GET, POST, DELETE | What can be installed and what runs, start `{ dir, steps }`, and stop. Admins only, on the computer that runs the app |
 | `/api/commands/check` | GET | Whether Docker is ready to run commands. Admins only |
 | `/api/files` | POST | Read the text in a PDF or text file. Nothing is saved |
+| `/api/settings` | GET, PUT | The model server, the network access and the commands. Admins only |
+| `/api/models` | GET, POST | List the models that were added in the app, or add one. Only admins can add |
+| `/api/models/:modelId` | DELETE | Remove an added model. Admins only |
+| `/api/models/detect` | POST | The models that the server at `{ address }` has. Admins only |
 | `/api/context` | GET, DELETE | The real context size of a model, or forget it |
 | `/api/vision` | GET | Which models can see images |
 | `/api/import/claude` | POST | Add chats and projects that were read from a Claude export |
@@ -208,7 +220,7 @@ The answer is a stream with one JSON object per line:
 {"type":"done","notice":null}
 ```
 
-The server saves the answer, so it is not lost when the page is reloaded or closed. When the app itself is stopped, what was written so far is kept and marked as interrupted. `GET` with `?chatId=` follows an answer that is being written, and `DELETE` stops it.
+The server saves the answer, so it is not lost when the page is reloaded or closed. When the app itself is stopped, what was written so far is kept and marked as interrupted, and **Try again** writes it anew. `GET` with `?chatId=` follows an answer that is being written, and `DELETE` stops it.
 
 ## Files
 
@@ -260,6 +272,8 @@ The model can ask to run a command, such as listing files, running a script or c
 3. Under **Settings**, **Commands**, enter a folder and press **Turn on**. Use a folder made for this, or one that you have a copy of. This works only on the computer that runs the app.
 4. Press the terminal button in the message box, in each chat that may use it.
 
+Only admins can use commands, and only in their own chats. They don't work when the app itself runs in [Docker](#docker).
+
 The model needs tool calling, as for web search.
 
 To have it build something in the folder, choose the role **Sandbox Builder** in the AI settings of the chat.
@@ -303,8 +317,6 @@ A project that needs the internet, a database or another server does not work in
 
 The page itself runs in your browser, where it can reach the internet. Don't type passwords into it.
 
-Only admins can use commands, and only in their own chats. They don't work when the app itself runs in [Docker](#docker).
-
 ## Backup and restore
 
 **Back up chats**, below the chat list, downloads every chat, project and added model as one JSON file named `ownai-backup-<date>.json`. Archived chats are included. Keep a copy on another drive. The file is not encrypted, so store it like the chats themselves, and never add it to git.
@@ -339,9 +351,13 @@ An export holds private chats, so never add it to git.
 
 **Reasoning does not appear.** Turn on both **Thinking** and **Show reasoning**, start llama.cpp with `--reasoning-format deepseek`, and use a model that supports reasoning.
 
-## Security
+**A command or a preview does not start.** Check that Docker is running, and that you downloaded the image, see [Run commands](#run-commands). If a preview says that a package is missing, press **Install packages** first.
 
-Everyone signs in with a name and a password. The first account is the admin, and can only be made on the computer that runs the app. It gets the chats and projects that are already there. Everyone after that asks for an account, and waits until an admin approves it under **Settings**.
+**An answer is marked as interrupted.** The app was stopped while the model wrote. What was written is kept. Press **Try again** below it for a new answer.
+
+## Accounts
+
+Everyone signs in with a name and a password. The first account is the admin, and can only be made on the computer that runs the app. It gets the chats and projects that are already there. Everyone after that asks for an account, and waits until an admin approves it under **Settings**, **Users**. There an admin can also block someone, or make them an admin.
 
 Each user sees only their own chats and projects, and a backup holds only those. Admins choose the model servers and the users. They do not see the chats of others in the app, but whoever can open the database or the computer can read everything.
 
@@ -351,11 +367,15 @@ If someone forgets their password, run this on the computer that runs the app. I
 npm run reset-password -- "Sara"
 ```
 
+### Screen lock
+
 To lock the app when you are away, set a PIN under **Settings**, **Screen lock**. The app then locks after some minutes without use, 5 unless you choose another number, in every tab of that browser. While it is locked, the server gives out no chats, and answers that are being written continue. After five wrong PINs, or when you forgot it, your account password unlocks the app. An unsent message is still there afterwards, but a file you had added to it, or a message you were editing, is not.
+
+## Security
 
 The app opens only on the computer it runs on. Do not expose the app, MongoDB or llama.cpp to the internet.
 
-To use it from other devices on a network that you trust, an admin allows it under **Settings**, and you start it with `npm run start:network`. Then open the IP address of this computer. Passwords and chats are not encrypted on the way, unless you put the app behind HTTPS. To use a name instead, such as `my-pc.local`, add it to `ALLOWED_HOSTS` in `.env`, separated by commas, and build again.
+To use it from other devices on a network that you trust, an admin allows it under **Settings**, **Users**, and you start it with `npm run start:network`. Then open the IP address of this computer. Passwords and chats are not encrypted on the way, unless you put the app behind HTTPS. To use a name instead, such as `my-pc.local`, add it to `ALLOWED_HOSTS` in `.env`, separated by commas, and build again.
 
 An image from a website, in a message, loads only after you click it. Its address could carry text from your chat.
 
