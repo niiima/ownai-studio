@@ -70,6 +70,14 @@ Then use these commands in that folder:
 | Update it | `docker compose pull`, then `docker compose up -d` |
 | Remove it | `docker compose down -v --rmi all`, then delete the folder |
 
+**When the app runs in Docker on Linux, without Docker Desktop,** it can't reach SearXNG on `127.0.0.1`. Add a second line under `ports`, with the address of your computer in Docker. It is usually `172.17.0.1`, and `ip addr show docker0` shows it:
+
+```yaml
+      - "172.17.0.1:8888:8080"
+```
+
+`SEARXNG_URL` stays `http://localhost:8888`.
+
 Open <http://localhost:8888> and search for something to check that it works. With `restart: "no"` it does not start by itself, so start it again after you restart the computer.
 
 ## Switch between the two
@@ -81,7 +89,7 @@ Open <http://localhost:8888> and search for something to check that it works. Wi
    SEARXNG_URL=http://localhost:8888
    ```
 
-3. Restart the app.
+3. Restart the app. If it runs in Docker, use `docker compose up -d` in the folder of the app: `docker compose restart` does not read `.env` again.
 
 To see which one an answer used, open the web section above the answer. Next to each search it says **SearXNG**, or **Wikipedia and Stack Overflow**.
 
@@ -103,7 +111,7 @@ The model chooses its own search words, so results differ a little each time.
 
 ## When something is wrong
 
-- **"SearXNG could not be reached."** The address is in `.env`, but SearXNG is not running. The app does not go back to Wikipedia by itself: every search fails, and the model answers from what it knows or says that it could not search. Start SearXNG and ask again. The app does not need a restart.
+- **"SearXNG could not be reached."** The address is in `.env`, but SearXNG is not running. The app does not go back to Wikipedia by itself: every search fails, and the model answers from what it knows or says that it could not search. Start SearXNG and ask again. The app does not need a restart. If SearXNG is running and the app is in Docker on Linux, see [Set up SearXNG](#set-up-searxng).
 - **"SearXNG refused the search (403)."** `json` is missing from `search.formats` in `config/settings.yml`. Add it, then run `docker compose restart`.
 - **"Nothing found", for everything.** The search engines may be blocking you for a while. Search on <http://localhost:8888> to see which ones fail, and wait.
 - **The web section still says "Wikipedia and Stack Overflow".** The line in `.env` is missing or starts with `#`, or the app was not restarted.

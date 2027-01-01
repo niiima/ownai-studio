@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import { isFromThisComputer } from "../lib/auth/request.js";
 import { fromHere, gatewayOf, isDockerHost } from "../lib/docker.js";
+import { fetchModels } from "../lib/llama/server.js";
 
 const ROUTES = `Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask
 eth0\t00000000\t010012AC\t0003\t0\t0\t0\t00000000
@@ -59,4 +60,21 @@ test("localhost is the computer outside the container", () => {
   assert.equal(fromHere("http://localhost.example:80", host), "http://localhost.example:80");
   assert.equal(fromHere("http://127.0.0.1:8081", ""), "http://127.0.0.1:8081");
   assert.equal(fromHere(undefined, host), undefined);
+});
+
+test("a model server that Docker can't reach gets a hint, others don't", async () => {
+  // Nothing listens on port 1.
+  const url = "http://127.0.0.1:1";
+  const messageOf = (connectTo) =>
+    fetchModels(url, connectTo).then(
+      () => assert.fail("nothing should answer"),
+      (error) => error.message
+    );
+
+  assert.doesNotMatch(await messageOf(), /Docker/);
+
+  const inDocker = await messageOf((address) => fromHere(address, "localhost"));
+
+  assert.match(inDocker, /^No model server answered at http:\/\/127\.0\.0\.1:1\./);
+  assert.match(inDocker, /On Linux without Docker Desktop/);
 });
