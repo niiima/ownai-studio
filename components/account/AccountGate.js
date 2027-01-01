@@ -76,6 +76,7 @@ export default function AccountGate({ children }) {
       user: account?.user,
       isAdmin: account?.user?.role === "admin",
       waiting: account?.waiting || 0,
+      canRunCommands: Boolean(account?.canRunCommands),
       refresh,
       signOut,
     }),

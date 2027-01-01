@@ -14,6 +14,7 @@ import {
 
 import ThinkingBlock from "../ThinkingBlock";
 
+import CommandSteps from "./CommandSteps";
 import CopyButton from "./CopyButton";
 import FileList from "./FileList";
 import Markdown from "./Markdown";
@@ -162,6 +163,7 @@ function UserMessage({
 
 const CUT_OFF = {
   length: "Cut off: the answer reached the response length limit.",
+  stopped: "It ended before an answer was written.",
   error: "Not complete: the model server stopped before the end.",
 };
 
@@ -181,6 +183,7 @@ function AssistantMessage({
   isLast,
   disabled,
   onRegenerate,
+  onDecide,
 }) {
   return (
     <Message data-message-id={message._id}>
@@ -195,6 +198,8 @@ function AssistantMessage({
             />
 
             <WebSteps steps={message.web} />
+
+            <CommandSteps steps={message.commands} onDecide={onDecide} />
 
             {message.content && (
               <Markdown
@@ -214,7 +219,7 @@ function AssistantMessage({
 
         {message._id && (
           <MessageFooter className="gap-0.5">
-            <CopyButton text={message.content || ""} />
+            {message.content && <CopyButton text={message.content} />}
 
             {isLast && (
               <Button

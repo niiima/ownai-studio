@@ -11,6 +11,7 @@ import {
 import {
   ArrowUpIcon,
   GlobeIcon,
+  TerminalIcon,
   PaperclipIcon,
   SquareIcon,
 } from "lucide-react";
@@ -147,7 +148,7 @@ export default function Composer({
   // The text for which Escape closed the menu.
   const [closedFor, setClosedFor] = useState(null);
 
-  const commands = text === closedFor ? [] : matchCommands(text);
+  const commands = text === closedFor ? [] : matchCommands(text, pane.canRunCommands);
   const active = commands[Math.min(activeIndex, commands.length - 1)];
 
   const runCommand = ({ name, argument = "" }) => {
@@ -166,6 +167,7 @@ export default function Composer({
     setErrors([]);
 
     if (name === "web") pane.changeWebAccess(!pane.webAccess);
+    else if (name === "run") pane.changeRunCommands(!pane.runCommands);
     else onCommand({ name, argument });
   };
 
@@ -196,8 +198,8 @@ export default function Composer({
   const { count } = context;
 
   const draftTokens = useMemo(
-    () => (readCommand(draftText) ? 0 : count(draftText)),
-    [draftText, count],
+    () => (readCommand(draftText, pane.canRunCommands) ? 0 : count(draftText)),
+    [draftText, count, pane.canRunCommands],
   );
 
   const draftSize =
@@ -295,7 +297,7 @@ export default function Composer({
   };
 
   const handleSend = async () => {
-    const command = readCommand(text);
+    const command = readCommand(text, pane.canRunCommands);
 
     if (command) {
       runCommand(command);
@@ -398,6 +400,23 @@ export default function Composer({
           >
             <GlobeIcon />
           </InputGroupButton>
+
+          {pane.canRunCommands && (
+            <InputGroupButton
+              size="icon-sm"
+              className="rounded-full aria-pressed:bg-accent aria-pressed:text-[var(--app-accent-soft)]"
+              aria-pressed={pane.runCommands}
+              title={
+                pane.runCommands
+                  ? "The model can ask to run commands. Click to turn off"
+                  : "Let the model ask to run commands"
+              }
+              aria-label="Commands"
+              onClick={() => pane.changeRunCommands(!pane.runCommands)}
+            >
+              <TerminalIcon />
+            </InputGroupButton>
+          )}
 
           <ModelPicker
             engines={engines}

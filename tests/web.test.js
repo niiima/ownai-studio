@@ -9,7 +9,8 @@ import { streamAnswer } from "../lib/llama/streamAnswer.js";
 import { startFilterProxy } from "../lib/web/filterProxy.js";
 import { isPublicAddress } from "../lib/web/publicAddress.js";
 import { plainText, searchWeb, wikipediaLanguage } from "../lib/web/search.js";
-import { fitResults, streamWithWeb } from "../lib/web/streamWithWeb.js";
+import { fitResults } from "../lib/llama/streamWithTools.js";
+import { streamWithWeb } from "../lib/web/streamWithWeb.js";
 import { putStep, summarize } from "../lib/web/webSteps.js";
 import {
   createWebTools,

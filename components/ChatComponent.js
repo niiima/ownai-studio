@@ -266,6 +266,7 @@ function Conversation({
   onSend,
   onEdit,
   onRegenerate,
+  onDecide,
   onRetry,
   onUndoCompact,
   onCommand,
@@ -291,6 +292,7 @@ function Conversation({
 
   const handleEdit = useStableCallback(onEdit);
   const handleRegenerate = useStableCallback(onRegenerate);
+  const handleDecide = useStableCallback(onDecide);
 
   const replaceFrom = answer?.replaceFrom;
 
@@ -310,6 +312,7 @@ function Conversation({
     answer &&
       (answer.content ||
         answer.web?.length ||
+        answer.commands?.length ||
         (answer.reasoning && showReasoning))
   );
 
@@ -326,6 +329,7 @@ function Conversation({
       content: answer.content,
       reasoning: answer.reasoning,
       web: answer.web,
+      commands: answer.commands,
     });
   }
 
@@ -392,6 +396,7 @@ function Conversation({
                   disabled={isBusy}
                   onEdit={handleEdit}
                   onRegenerate={handleRegenerate}
+                  onDecide={handleDecide}
                 />
 
                 {message.summary && (

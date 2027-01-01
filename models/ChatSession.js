@@ -47,6 +47,33 @@ const WebStepSchema = new mongoose.Schema(
   },
 );
 
+// A command that the model asked for. Written only by the server.
+const CommandStepSchema = new mongoose.Schema(
+  {
+    command: { type: String, required: true },
+
+    // What the model said about it.
+    reason: { type: String },
+
+    // denied: by the admin. stopped: while it ran.
+    status: {
+      type: String,
+      enum: ["done", "failed", "denied", "stopped"],
+      default: "done",
+    },
+
+    // Why it did not run, or did not finish.
+    problem: { type: String },
+
+    exitCode: { type: Number },
+    output: { type: String },
+    seconds: { type: Number },
+  },
+  {
+    _id: false,
+  },
+);
+
 // What the model reads instead of a message and all messages before it.
 const SummarySchema = new mongoose.Schema(
   {
@@ -67,12 +94,12 @@ const MessageSchema = new mongoose.Schema(
       enum: ["user", "assistant", "system"],
     },
 
-    // Can be empty in a message with files.
+    // Can be empty in a message with files or commands.
     content: {
       type: String,
       default: "",
       required() {
-        return !this.files?.length;
+        return !this.files?.length && !this.commands?.length;
       },
     },
 
@@ -103,10 +130,16 @@ const MessageSchema = new mongoose.Schema(
       default: [],
     },
 
-    // Why an answer is not complete: "length", "error" or null.
+    commands: {
+      type: [CommandStepSchema],
+      default: [],
+    },
+
+    // Why an answer is not complete: "length", "error",
+    // "stopped" when there is only what was run, or null.
     cutOff: {
       type: String,
-      enum: ["length", "error", null],
+      enum: ["length", "error", "stopped", null],
       default: null,
     },
 
@@ -182,6 +215,13 @@ const ChatSettingsSchema = new mongoose.Schema(
 
     // Whether the model can search the web and read pages.
     webAccess: {
+      type: Boolean,
+      default: false,
+    },
+
+    // Whether the model can ask to run commands. Only works for admins,
+    // and while it is allowed in the settings of the app.
+    runCommands: {
       type: Boolean,
       default: false,
     },

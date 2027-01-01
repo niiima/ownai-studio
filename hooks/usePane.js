@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 
 import { AISettings } from "../model/model";
 
+import AccountContext from "../context/AccountContext";
 import ChatContext from "../context/ChatContext";
 import { defaultsOf } from "../lib/chat/generationSettings";
 import { logError } from "../lib/logError";
@@ -24,6 +25,8 @@ export default function usePane(paneId) {
     updateChatSettings,
     updateCurrentEngine,
   } = useContext(ChatContext);
+
+  const { canRunCommands } = useContext(AccountContext);
 
   const { chatId, chat, messages, isLoading } = panes[paneId];
 
@@ -172,7 +175,16 @@ export default function usePane(paneId) {
     showReasoning: chat?.settings?.showReasoning ?? true,
     changeThinking: (value) => save({ enableThinking: value }),
     webAccess: chat?.settings?.webAccess ?? false,
-    changeWebAccess: (value) => save({ webAccess: value }),
+
+    // Only one of the two, see readTools in the API route.
+    changeWebAccess: (value) =>
+      save({ webAccess: value, ...(value && { runCommands: false }) }),
+
+    canRunCommands,
+    runCommands: Boolean(canRunCommands && chat?.settings?.runCommands),
+    changeRunCommands: (value) =>
+      save({ runCommands: value, ...(value && { webAccess: false }) }),
+
     changeShowReasoning: (value) =>
       save({ showReasoning: value }),
   };

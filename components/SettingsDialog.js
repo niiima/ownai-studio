@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import AccountContext from "../context/AccountContext";
 
 import AccountSettings from "./Settings/AccountSettings";
+import CommandSettings from "./Settings/CommandSettings";
 import ModelSettings from "./Settings/ModelSettings";
 import UserSettings from "./Settings/UserSettings";
 
@@ -37,6 +38,7 @@ export default function SettingsDialog({ onAdded, onClose }) {
               <>
                 <UserSettings />
                 <ModelSettings onAdded={onAdded} />
+                <CommandSettings />
               </>
             )}
 

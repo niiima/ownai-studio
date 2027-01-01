@@ -84,6 +84,7 @@ export default function MyPage() {
     sendMessage,
     editMessage,
     regenerate,
+    decideCommand,
     compact,
     undoCompact,
     retry,
@@ -377,6 +378,7 @@ export default function MyPage() {
                   editMessage(pane, messageId, message)
                 }
                 onRegenerate={(messageId) => regenerate(pane, messageId)}
+                onDecide={(id, approve) => decideCommand(chatId, id, approve)}
                 onUndoCompact={(messageId) => undoCompact(chatId, messageId)}
                 onCommand={({ name, argument }) =>
                   name === "new"

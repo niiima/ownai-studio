@@ -181,6 +181,44 @@ test("a stopped answer is kept as far as it came", async () => {
   assert.equal(notice, null);
 });
 
+test("what was run is saved without an answer, and in place of one", async () => {
+  const command = { id: 1, command: "rm a", reason: "" };
+
+  const { saved } = await run(
+    { type: "regenerate", messageId: "old" },
+    async function* (signal) {
+      yield { type: "commands", step: { ...command, status: "running" } };
+      yield {
+        type: "commands",
+        step: { ...command, id: 2, status: "waiting", approvalId: "secret" },
+      };
+      stopAnswer("ran");
+      signal.throwIfAborted();
+    },
+    { chatId: "ran" }
+  );
+
+  assert.equal(saved[0].content, "");
+  assert.equal(saved[0].cutOff, "stopped");
+  assert.equal(saved[0].replaceFrom, "old");
+  assert.deepEqual(
+    saved[0].commands.map(({ status }) => status),
+    ["stopped", "failed"]
+  );
+});
+
+test("a command that never ran is not an answer", async () => {
+  const { saved } = await run({ type: "answer" }, async function* (signal) {
+    yield {
+      type: "commands",
+      step: { id: 1, command: "ls", status: "waiting", approvalId: "a" },
+    };
+    throw new Error("gone");
+  });
+
+  assert.deepEqual(saved, []);
+});
+
 test("a chat has one answer at a time, and a late watcher sees all", () => {
   const answer = reserveAnswer("busy", { type: "answer" });
 
