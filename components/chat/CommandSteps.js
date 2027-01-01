@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import {
   ChevronDownIcon,
@@ -57,12 +57,35 @@ function Folder({ children }) {
   );
 }
 
-// What waits for the admin. The whole command is always in view.
+// Whether a box that scrolls is too small for its text.
+function useIsCut(text) {
+  const [isCut, setIsCut] = useState(false);
+
+  const ref = useCallback(
+    (box) => {
+      const check = () => setIsCut(box.scrollHeight > box.clientHeight + 1);
+      // Calls check at the start too.
+      const observer = new ResizeObserver(check);
+
+      observer.observe(box);
+
+      return () => observer.disconnect();
+    },
+    [text],
+  );
+
+  return [ref, isCut];
+}
+
+// What waits for the admin. It says so when not all of a command is in view.
 function Approval({ step, onDecide }) {
   const [isSent, setIsSent] = useState(false);
   const [problem, setProblem] = useState(null);
 
   const isLook = step.tool === LOOK;
+  const text = showHidden(isLook ? titleOf(step) : step.command);
+  const [box, isCut] = useIsCut(text);
+  const lines = text.split("\n").length;
 
   const decide = async (approve, always) => {
     setIsSent(true);
@@ -97,9 +120,16 @@ function Approval({ step, onDecide }) {
         </p>
       )}
 
-      <pre dir="ltr" className={`${CODE} text-foreground`}>
-        {isLook ? showHidden(titleOf(step)) : showHidden(step.command)}
+      <pre ref={box} dir="ltr" className={`${CODE} text-foreground`}>
+        {text}
       </pre>
+
+      {isCut && (
+        <p role="alert" className="m-0 text-xs font-semibold text-destructive">
+          Not all of it is in view{lines > 1 && `: it has ${lines} lines`}. Scroll
+          in the box and read the rest before you approve.
+        </p>
+      )}
 
       <p className="m-0 text-xs wrap-anywhere text-muted-foreground">
         {isLook ? (

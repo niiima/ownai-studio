@@ -21,13 +21,15 @@ function siteOf(src) {
  * website before a click.
  */
 export default function RemoteImage({ src, alt, title }) {
-  const [isAllowed, setIsAllowed] = useState(false);
+  // The address that was clicked, not just that one was: a new answer or an
+  // edit can put another image in the same place.
+  const [allowed, setAllowed] = useState(null);
 
   if (!src) return alt || null;
 
   const site = siteOf(src);
 
-  if (site && !isAllowed) {
+  if (site && allowed !== src) {
     return (
       <button
         type="button"
@@ -37,7 +39,7 @@ export default function RemoteImage({ src, alt, title }) {
         onClick={(event) => {
           // The image can be inside a link.
           event.preventDefault();
-          setIsAllowed(true);
+          setAllowed(src);
         }}
       >
         <ImageIcon className="size-3.5 shrink-0" />

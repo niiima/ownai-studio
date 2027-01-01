@@ -18,6 +18,8 @@ Commands that the model asks for can change and delete everything in the folder 
 
 Installing the packages of a project runs code from that project and its packages, with internet. That code can send away what is in the project. These are vulnerabilities: an install that reaches files outside its project, a preview that changes files, either of them reaching this computer or the local network, an install that runs other steps than an admin was shown, and a ZIP or repository that writes outside its new folder. A preview that reaches the internet from its container is one too, but its page runs in the browser, and can.
 
+Git on this computer runs what a `.git` folder says to, so commands and installs must not change one: each is read-only in the container, and a new or changed setting or hook is undone. Getting one past that is a vulnerability. This also undoes what you change in Git's settings while a command or install runs. Two things are not covered: a project whose hooks or scripts lie among its own files runs what is there now, and so does a folder that a command made to look like a repository without naming it `.git`. Read what a command changed before you run git or its scripts there.
+
 The screen lock keeps people out who use the browser of someone who is away. It does not protect against someone who can open the database or the files of the computer.
 
 Do not expose the app, MongoDB or llama.cpp to the internet.
