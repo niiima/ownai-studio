@@ -100,11 +100,10 @@ export default function BackupBar({ onReload }) {
 
       // Complete before it is saved, so never half a backup.
       const blob = await response.blob();
-      const { data } = JSON.parse(await blob.text());
 
       download(blob, backupFileName());
 
-      return `Backup of ${count(data.chats.length, "chat")} downloaded. Keep a copy on another drive.`;
+      return `Backup of ${count(Number(response.headers.get("X-Chats")), "chat")} downloaded. Keep a copy on another drive.`;
     });
 
   const restore = () =>

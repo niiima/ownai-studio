@@ -5,6 +5,16 @@ import { addMessage } from "../../lib/chat/addMessage";
 import { recoverDraft, saveDraft } from "../../lib/chat/draft";
 import { buildMessages } from "../../lib/chat/buildMessages";
 import { saveSummary } from "../../lib/chat/saveSummary";
+import { fillImages } from "../../lib/images/imageData";
+import { imageLoader } from "../../lib/images/images";
+import { makePicture } from "../../lib/images/makePicture";
+import {
+  pictureModel,
+  pictureProblem,
+  readPictureRequest,
+  readShape,
+} from "../../lib/images/pictures";
+import { pictureServer } from "../../lib/images/pictureServer";
 import { readFiles } from "../../lib/files/fileRules";
 import {
   answeringChatIds,
@@ -89,7 +99,11 @@ async function readCompactRequest({ model, messages, max_context, job }) {
  * or { problem }. Not both: a web page could tell the model what to run,
  * and a command could read what a search then sends away.
  */
-async function readTools({ chatId, messages, web_access, run_commands }, user) {
+async function readTools(
+  { chatId, messages, web_access, run_commands },
+  user,
+  seesImages,
+) {
   if (run_commands !== true) {
     endAlways(chatId);
 
@@ -117,9 +131,46 @@ async function readTools({ chatId, messages, web_access, run_commands }, user) {
         toolset: commandToolset({
           chatId,
           load: loadCommandSettings,
+          seesImages,
           isAlways: (command) => isAlwaysApproved(command, readSession),
         }),
       };
+}
+
+// What generate() needs to make the picture that the last message asks
+// for, or { problem }.
+async function readPicture({ model, messages, image_models }, user) {
+  const { content, files = [] } = messages.at(-1);
+  const { prompt, size } = readShape(readPictureRequest(content));
+
+  if (!prompt) {
+    return { problem: "Write after /image what to make, such as /image a red boat." };
+  }
+
+  const { url, models, isPlain } = await pictureServer(model);
+  const problem = pictureProblem(files, models);
+
+  if (problem) return { problem };
+
+  const maker = pictureModel(files, models, image_models).key;
+  const [source] = files;
+
+  return {
+    serverUrl: url,
+    stream: makePicture,
+    engine: maker,
+    payload: {
+      model: maker,
+      prompt,
+      size,
+      isPlain,
+      loadImage:
+        source &&
+        (async () =>
+          source.data ||
+          (await imageLoader(user._id)([source.imageId])).get(source.imageId)),
+    },
+  };
 }
 
 // What generate() needs to ask the model server, or { problem }.
@@ -131,18 +182,20 @@ async function readRequest(body, user) {
     max_context,
     web_access,
     run_commands,
+    image_models,
     ...rest
   } = body;
 
-  const { problem, stream, ...tools } = await readTools(body, user);
-
-  if (problem) return { problem };
-
   const serverUrl = await serverOfModel(body.model);
 
-  const seesImages = messages.some(hasImages)
+  // Commands can make pictures.
+  const seesImages = messages.some(hasImages) || run_commands === true
     ? canSeeImages(await loadVision(serverUrl), body.model) !== false
     : true;
+
+  const { problem, stream, ...tools } = await readTools(body, user, seesImages);
+
+  if (problem) return { problem };
 
   // Older images are only mentioned to a model that cannot see them.
   if (!seesImages && hasImages(messages.at(-1))) {
@@ -163,12 +216,15 @@ async function readRequest(body, user) {
       ),
       onContext: (size) => learnContext(serverUrl, body.model, size),
       messagesFor: (maxContext) =>
-        buildMessages({
-          messages,
-          maxContext,
-          maxReply: body.max_tokens,
-          seesImages,
-        }),
+        fillImages(
+          buildMessages({
+            messages,
+            maxContext,
+            maxReply: body.max_tokens,
+            seesImages,
+          }),
+          imageLoader(user._id),
+        ),
       payload: {
         ...rest,
         stream: true,
@@ -255,12 +311,19 @@ async function start(req, res) {
     });
   }
 
+  answer.isPicture =
+    job.type !== "compact" &&
+    messages.at(-1)?.role === "user" &&
+    readPictureRequest(messages.at(-1).content) !== null;
+
   let request;
 
   try {
     request = await (job.type === "compact"
       ? readCompactRequest({ ...req.body, job })
-      : readRequest(req.body, req.user));
+      : answer.isPicture
+        ? readPicture(req.body, req.user)
+        : readRequest(req.body, req.user));
   } catch (error) {
     release(answer);
     throw error;
@@ -288,8 +351,8 @@ async function start(req, res) {
   }
 
   await generate(answer, {
-    ...request,
     engine: model,
+    ...request,
     saveDraft: (draft) => saveDraft(chatId, draft),
     save: async (message) => {
       const { problem, ...saved } = await addMessage(chatId, message);

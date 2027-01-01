@@ -6,8 +6,12 @@ const FileSchema = new mongoose.Schema(
     kind: { type: String, required: true, enum: ["image", "text"] },
     name: { type: String, required: true },
 
-    // An image as a data URL, or the text of a text file or PDF.
+    // An image, see models/Image.js. In messages from before that there is
+    // data instead, a data URL.
+    imageId: { type: mongoose.Schema.Types.ObjectId, ref: "Image" },
     data: { type: String },
+
+    // The text of a text file or PDF.
     text: { type: String },
 
     // Room it takes in the model's context, as an estimate.
@@ -50,7 +54,19 @@ const WebStepSchema = new mongoose.Schema(
 // A command that the model asked for. Written only by the server.
 const CommandStepSchema = new mongoose.Schema(
   {
+    // See lib/commands/commandToolset.js.
+    tool: {
+      type: String,
+      enum: ["run_command", "show_picture", "look_at_preview"],
+      default: "run_command",
+    },
+
+    // Or the path of the picture, or the page of the preview.
     command: { type: String, required: true },
+
+    // Of a preview: the folder it is in, and whether as on a phone.
+    dir: { type: String, default: undefined },
+    isPhone: { type: Boolean, default: undefined },
 
     // What the model said about it.
     reason: { type: String },

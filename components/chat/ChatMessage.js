@@ -208,6 +208,13 @@ function AssistantMessage({
                 enabled={markdown}
               />
             )}
+
+            <FileList
+              files={message.files}
+              large
+              canDownload
+              className={message.content ? "mt-3" : undefined}
+            />
           </BubbleContent>
         </Bubble>
 

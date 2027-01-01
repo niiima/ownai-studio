@@ -8,6 +8,7 @@ const ITEM =
 
 /*
  * The model of the next answer: a small pill in the message box.
+ * label: what it is for.
  * onSettings: opens the settings, where models are added and removed,
  * or null for someone who may not.
  */
@@ -15,6 +16,7 @@ export default function ModelPicker({
   engines,
   value,
   onPick,
+  label = "Model",
   onSettings,
 }) {
   const current = engines.find((engine) => engine.key === value);
@@ -25,7 +27,7 @@ export default function ModelPicker({
       <DropdownMenu.Trigger asChild>
         <InputGroupButton
           className="min-w-0 rounded-full px-2.5 font-normal text-muted-foreground data-[state=open]:bg-muted"
-          aria-label={`Model: ${name}`}
+          aria-label={`${label}: ${name}`}
           title="Choose the model"
         >
           <span dir="auto" className="truncate">

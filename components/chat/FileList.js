@@ -1,5 +1,7 @@
-import { FileTextIcon, LoaderCircleIcon, XIcon } from "lucide-react";
+import { DownloadIcon, FileTextIcon, LoaderCircleIcon, XIcon } from "lucide-react";
 import { cn } from "cn";
+
+import { imageSource } from "../../lib/images/imageData";
 
 function detailsOf({ isReading, pages, tokens }) {
   if (isReading) return "Reading…";
@@ -15,9 +17,16 @@ function detailsOf({ isReading, pages, tokens }) {
  * The files of a message, see lib/files/fileRules.js.
  *
  * large: shows images big enough to look at.
+ * canDownload: images have a download button.
  * onRemove: gets the index of a file. Without it, there is no button.
  */
-export default function FileList({ files, large, onRemove, className }) {
+export default function FileList({
+  files,
+  large,
+  canDownload,
+  onRemove,
+  className,
+}) {
   if (!files?.length) return null;
 
   return (
@@ -30,9 +39,9 @@ export default function FileList({ files, large, onRemove, className }) {
     >
       {files.map((file, index) => (
         <li key={file.id ?? index} className="relative max-w-full">
-          {file.data ? (
+          {imageSource(file) ? (
             <img
-              src={file.data}
+              src={imageSource(file)}
               alt={file.name}
               title={file.name}
               className={cn(
@@ -64,6 +73,18 @@ export default function FileList({ files, large, onRemove, className }) {
                 </div>
               </div>
             </div>
+          )}
+
+          {canDownload && imageSource(file) && (
+            <a
+              href={imageSource(file)}
+              download={file.name}
+              title="Download"
+              aria-label={`Download ${file.name}`}
+              className="absolute top-2 right-2 flex size-7 items-center justify-center rounded-lg border border-border bg-background/80 text-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <DownloadIcon className="size-3.5" />
+            </a>
           )}
 
           {onRemove && (

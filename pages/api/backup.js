@@ -1,16 +1,22 @@
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+
 import { dbConnect } from "../../config/db.js";
 
 import {
   createBackup,
   restoreBackup,
 } from "../../lib/backup/backupDatabase.js";
-import { backupFileName } from "../../lib/backup/backupFile.js";
+import { backupFileName, linesOf } from "../../lib/backup/backupFile.js";
 import { sendError } from "../../lib/db/sendError.js";
 import { withUser } from "../../lib/auth/withUser.js";
 
+// All of it is in memory while it is restored.
+const MAX_SIZE = 2 * 1024 ** 3;
+
 export const config = {
   api: {
-    bodyParser: { sizeLimit: "500mb" },
+    bodyParser: false,
     responseLimit: false,
   },
 };
@@ -21,7 +27,7 @@ async function handler(req, res) {
 
     // Everything of this user in one file.
     if (req.method === "GET") {
-      const backup = await createBackup(req.user);
+      const { chats, lines } = await createBackup(req.user);
 
       res.setHeader("Content-Type", "application/json; charset=utf-8");
       res.setHeader("Cache-Control", "no-store");
@@ -30,7 +36,9 @@ async function handler(req, res) {
         `attachment; filename="${backupFileName()}"`
       );
 
-      return res.status(200).send(backup);
+      res.setHeader("X-Chats", chats);
+
+      return await pipeline(Readable.from(lines), res);
     }
 
     // Adds what is missing from such a file.
@@ -43,7 +51,10 @@ async function handler(req, res) {
         });
       }
 
-      const { problem, ...result } = await restoreBackup(req.body, req.user);
+      const { problem, ...result } = await restoreBackup(
+        linesOf(req, MAX_SIZE),
+        req.user
+      );
 
       if (problem) {
         return res.status(400).json({
@@ -60,6 +71,16 @@ async function handler(req, res) {
       message: "Method not allowed",
     });
   } catch (error) {
+    // Half a file: the browser notices that it ends too early.
+    if (res.headersSent) {
+      console.error("/api/backup:", error);
+      return res.destroy();
+    }
+
+    if (error.status === 413) {
+      return res.status(413).json({ success: false, message: error.message });
+    }
+
     return sendError(
       res,
       "/api/backup",

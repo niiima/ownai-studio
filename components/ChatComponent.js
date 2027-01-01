@@ -433,6 +433,8 @@ function Conversation({
                     ? answer.part > 1
                       ? `Compacting this long chat, part ${answer.part}…`
                       : "Compacting this chat…"
+                    : answer.isPicture
+                    ? "Making a picture. The chat model may have to make room for the image model first, so this can take a few minutes…"
                     : answer.reasoning
                     ? "Thinking…"
                     : isQueued

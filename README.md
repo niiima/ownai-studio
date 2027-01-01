@@ -16,10 +16,12 @@ A self-hosted chat app for local language models. It runs on **Next.js** and **R
 
 - Answers stream in as the model writes them. You can stop one, regenerate the last one, or edit a message and send it again. Resending replaces everything after that message.
 - Send images, PDFs and text files with a message: choose them, paste them, or drop them on the chat. See [Files](#files).
+- Make pictures with an image server on your own computer. This is optional. The chat model can talk about them afterwards. See [Make pictures](#make-pictures).
 - A bar in the message box shows how full the model's context is, and `/compact` makes room in a long chat. See [Long chats](#long-chats).
 - The model can search the web and read pages while it answers. The globe in the message box turns this on for a chat. See [Web search](#web-search).
 - The model can run commands in one folder that you choose. Each one waits until you approve it. You can also approve them all, for an answer or a chat. See [Run commands](#run-commands).
 - Open the website or Node.js app that it made with one click. See [Preview](#preview).
+- See the charts and drawings that it makes there in the chat, and let it look at its own website to correct the design. See [Pictures](#pictures-from-commands).
 - Add a project from a ZIP or from GitHub, install its packages in a container, and open it. See [Projects from a ZIP or GitHub](#projects-from-a-zip-or-github).
 - Markdown with tables, highlighted code and copy buttons, or plain text.
 - The model's reasoning, when it sends any, can be shown or hidden.
@@ -207,12 +209,15 @@ Browser ── Next.js API routes ──┬── MongoDB    chats, messages, pr
 | `/api/commands/install` | GET, POST, DELETE | What can be installed and what runs, start `{ dir, steps }`, and stop. Admins only, on the computer that runs the app |
 | `/api/commands/check` | GET | Whether Docker is ready to run commands. Admins only |
 | `/api/files` | POST | Read the text in a PDF or text file. Nothing is saved |
-| `/api/settings` | GET, PUT | The model server, the network access and the commands. Admins only |
+| `/api/settings` | GET, PUT | The model server, the image server, the network access and the commands. Admins only |
 | `/api/models` | GET, POST | List the models that were added in the app, or add one. Only admins can add |
 | `/api/models/:modelId` | DELETE | Remove an added model. Admins only |
 | `/api/models/detect` | POST | The models that the server at `{ address }` has. Admins only |
 | `/api/context` | GET, DELETE | The real context size of a model, or forget it |
+| `/api/images/:id` | GET | An image of one of your messages |
 | `/api/vision` | GET | Which models can see images |
+| `/api/pictures?model=` | GET | The image models for a chat with this model |
+| `/api/pictures/check` | POST | Whether an image server answers at `{ address }`, and its models. Admins only |
 | `/api/import/claude` | POST | Add chats and projects that were read from a Claude export |
 | `/api/roles` | PUT, DELETE | Change or add one of your roles, or bring back its original text |
 | `/api/backup` | GET, POST | Download a backup, or add what is missing from one |
@@ -233,11 +238,53 @@ The server saves the answer, so it is not lost when the page is reloaded or clos
 ## Files
 
 - **Images** need a model that can see them. llama.cpp must load it with its matching `mmproj` file, see [the llama.cpp docs](https://github.com/ggml-org/llama.cpp/blob/master/docs/multimodal.md). The app asks the server which models can, and tells you when the chosen one can't. Images are made smaller before they are saved, and lose hidden details such as where a photo was taken.
-- **PDFs and text files**, such as code, CSV and Markdown, work with every model, because only their text is sent. A scanned PDF has no text: send its pages as images. Save a Word document as PDF first.
+- **PDFs and text files**, such as code, CSV and Markdown, work with every model, because only their text is sent. Save a Word document as PDF first.
+- **Scanned PDFs** need a model that can see images. Pages without text become images by themselves, one for each page, and empty pages are left out. A PDF with text and scans is sent as both. Each scanned page counts as a file, so split a scan of more than 10 pages and send the parts in several messages.
 
 A file must fit in the model's context, together with the chat and the answer. Of a longer file, the model gets only the beginning, and the message box says so.
 
-A message can have up to 10 files. They are saved inside the chat, so backups include them, and deleting the chat deletes them. A chat holds about 15 MB.
+A message can have up to 10 files. Backups include them, and deleting the chat deletes them. Images are saved apart from their chat, so a chat can have as many as you like. Its text, with that of its files, can be about 15 MB. Images in chats from before this change move out of the chat with its next message.
+
+## Make pictures
+
+This is optional. llama.cpp can't make pictures, so it needs a second server with an image model, see [Set up an image server](#set-up-an-image-server). Without one, the app shows nothing of this.
+
+- Press the picture button in the message box, or write `/image a red boat at sunset`. Add `16:9`, `9:16`, `4:3`, `3:4`, `3:2` or `2:3` at the end for another shape than a square.
+- To change a picture, attach it and write what to change, such as `/image make it night`. This needs a model that edits images.
+- Afterwards you can go on with the chat model. One that can see images gets the picture, and another only what you asked for.
+
+A picture can take some minutes, above all when the chat model has to leave the graphics card first. **Stop** works meanwhile.
+
+### Set up an image server
+
+Any server with the OpenAI route `/v1/images/generations` works, if it needs no key. A free one is `sd-server` of [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), which is used much like the server of llama.cpp. With the model Z-Image-Turbo:
+
+1. Download `sd-server` for your system from [its releases](https://github.com/leejet/stable-diffusion.cpp/releases), and unpack it. For an NVIDIA card on Windows, take the CUDA version, and unpack the `cudart` file of the same release into the same folder. The Vulkan version is for other cards.
+2. Download these three files into that folder, about 7 GB together:
+   - [`z_image_turbo-Q4_K.gguf`](https://huggingface.co/leejet/Z-Image-Turbo-GGUF), the image model
+   - [`Qwen3-4B-Instruct-2507-Q4_K_M.gguf`](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF), which reads your text
+   - [`ae.safetensors`](https://huggingface.co/Comfy-Org/z_image_turbo/tree/main/split_files/vae), which turns the result into a picture
+3. Start it in that folder. On Linux and macOS, write `./sd-server`:
+
+   ```powershell
+   .\sd-server.exe --diffusion-model z_image_turbo-Q4_K.gguf --llm Qwen3-4B-Instruct-2507-Q4_K_M.gguf --vae ae.safetensors --cfg-scale 1.0 --steps 8 --offload-to-cpu --diffusion-fa --listen-port 8090
+   ```
+
+4. In the app, an admin opens **Settings**, writes `127.0.0.1:8090` under **Pictures** and presses **Save**. The app checks the server and says what is wrong, if anything.
+
+**Graphics card:** according to [its documentation](https://github.com/leejet/stable-diffusion.cpp/blob/master/docs/models/z_image.md), Z-Image works with 4 GB of graphics memory or even less, because the parts that are not in use wait in the normal memory. More makes it faster. The chat model usually fills the graphics card too. If there is no room for both, stop the chat server while you make pictures, or give it fewer layers with `-ngl`.
+
+**Changing pictures** needs a model made for it, such as [FLUX.2 Klein 4B](https://github.com/leejet/stable-diffusion.cpp/blob/master/docs/models/flux2.md). Turn on **This model can also change images** only for such a model. Z-Image-Turbo only makes new ones.
+
+**Other servers:**
+
+- [KoboldCpp](https://github.com/LostRuins/koboldcpp), on port 5001, with an image model loaded.
+- [LocalAI](https://localai.io). It can have many models, so write the name of the image model in **Image model**.
+- ComfyUI has an API of its own, and needs a program in between that offers the OpenAI routes.
+
+If your model server makes pictures itself, such as a gateway in front of llama.cpp and ComfyUI, you don't have to set anything. The app uses the models in its `/v1/models` with `"image"` in `architecture.output_modalities`. With `"image"` in `input_modalities` too, a model is for changing pictures.
+
+The app sends `POST /v1/images/generations` with `model`, `prompt` and `size`, and expects `data[0].b64_json`. To change a picture it sends `POST /v1/images/edits`: as a form with the file in `image`, or, to a server that tells what its models make, as JSON with `image` in base64.
 
 ## Long chats
 
@@ -248,6 +295,7 @@ Type `/` in the message box for the commands:
 | Command | What it does |
 | --- | --- |
 | `/compact` | The model summarizes the chat, and from then on reads the summary instead of the messages before it. Add what matters most to you, such as `/compact keep the prices` |
+| `/image` | Makes a picture of what you write after it. Only with an image server, see [Make pictures](#make-pictures) |
 | `/new` | Starts a new chat |
 | `/web` | Turns web search on or off in this chat |
 | `/run` | Turns commands on or off in this chat. Only for admins, when commands are turned on in the settings |
@@ -326,6 +374,17 @@ The preview runs in a container like the commands, without internet, and can't c
 A project that needs the internet, a database or another server does not work in the preview, and neither does one that saves files in its own folder, such as uploads or an SQLite database. Next.js works after **Install packages** has built it.
 
 The page itself runs in your browser, where it can reach the internet. Don't type passwords into it.
+
+### Pictures from commands
+
+With commands on, the model can also:
+
+- **Show a picture** from the folder below its answer, such as a chart that a script made. PNG, JPEG, SVG, WebP, GIF and BMP files of up to 20 MB work. This needs no approval: it only reads a file in the folder that you chose, and runs nothing.
+- **Look at the website or app it made**, as on a computer or a phone, and correct what is wrong. Only models that can see images are offered this. It starts the app like **Preview** does, so you approve it like a command, and **Always approve** counts for it too. Your own preview goes on.
+
+For screenshots, and for pictures other than small PNG and JPEG files, the app uses the installed Chrome or Edge, hidden, as for [web search](docs/web-search.md). This browser reaches only the preview, not the internet or your network, so a page that loads fonts or scripts from other sites looks different in the screenshot.
+
+An answer keeps its last 10 pictures. They are saved with the chat.
 
 ## Backup and restore
 

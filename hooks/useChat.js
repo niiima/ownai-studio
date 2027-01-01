@@ -8,11 +8,14 @@ import {
 import ChatContext from "../context/ChatContext";
 
 import { contextOf } from "../lib/chat/contextSize";
+import { readPictureRequest } from "../lib/images/pictures";
 import { instructionsOf } from "../lib/chat/buildSystemPrompt";
 import { readCompletion } from "../lib/chat/readCompletion";
 import { putStep } from "../lib/web/webSteps";
 import { logError } from "../lib/logError";
 import { sendJson } from "../lib/sendJson";
+
+import { chosenPictureModels } from "./usePictures";
 
 // Drawing every token separately is slow in long answers.
 const DRAW_INTERVAL = 50;
@@ -47,6 +50,7 @@ export default function useChat() {
    *                everything after it
    *   edited       { content, files }, not saved yet
    *   reasoning, content, web, commands
+   *   isPicture    an image model makes it, see lib/images/pictures.js
    *   isCompacting, part   for /compact, instead of an answer
    */
   const [streams, setStreams] = useState({});
@@ -128,6 +132,9 @@ export default function useChat() {
       // Lets the model ask to run commands.
       run_commands: source.runCommands,
 
+      // For a message that starts with /image.
+      image_models: chosenPictureModels(),
+
       stream: true,
 
       chat_template_kwargs: {
@@ -182,6 +189,7 @@ export default function useChat() {
           content: event.content,
           web: event.web,
           commands: event.commands,
+          isPicture: event.isPicture,
           isCompacting: type === "compact",
           part: event.part,
         };
@@ -242,6 +250,7 @@ export default function useChat() {
       content: "",
       web: [],
       commands: [],
+      isPicture: readPictureRequest(history.at(-1)?.content) !== null,
     });
 
     let notice;
