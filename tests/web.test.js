@@ -315,7 +315,7 @@ async function run(rounds, { webTools = tools(), ...options } = {}) {
   const requests = [];
 
   async function* stream({ payload, messagesFor, maxContext }) {
-    requests.push({ ...payload, messages: messagesFor(maxContext) });
+    requests.push({ ...payload, messages: await messagesFor(maxContext) });
     yield* rounds[Math.min(requests.length, rounds.length) - 1];
   }
 

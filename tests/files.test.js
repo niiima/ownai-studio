@@ -23,6 +23,13 @@ test("good files pass, without fields that do not belong", () => {
   });
 });
 
+test("a saved image is sent as its id", () => {
+  const saved = { kind: "image", name: "a.png", tokens: 10, imageId: "a".repeat(24) };
+
+  assert.deepEqual(readFiles([saved]), { files: [saved] });
+  assert.ok(readFiles([{ ...saved, imageId: { $ne: null } }]).problem);
+});
+
 test("bad files are refused", () => {
   const bad = [
     "text",

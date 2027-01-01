@@ -1,6 +1,8 @@
 import { FileTextIcon, LoaderCircleIcon, XIcon } from "lucide-react";
 import { cn } from "cn";
 
+import { imageSource } from "../../lib/images/imageData";
+
 function detailsOf({ isReading, pages, tokens }) {
   if (isReading) return "Reading…";
 
@@ -30,9 +32,9 @@ export default function FileList({ files, large, onRemove, className }) {
     >
       {files.map((file, index) => (
         <li key={file.id ?? index} className="relative max-w-full">
-          {file.data ? (
+          {imageSource(file) ? (
             <img
-              src={file.data}
+              src={imageSource(file)}
               alt={file.name}
               title={file.name}
               className={cn(

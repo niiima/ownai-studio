@@ -5,6 +5,8 @@ import { addMessage } from "../../lib/chat/addMessage";
 import { recoverDraft, saveDraft } from "../../lib/chat/draft";
 import { buildMessages } from "../../lib/chat/buildMessages";
 import { saveSummary } from "../../lib/chat/saveSummary";
+import { fillImages } from "../../lib/images/imageData";
+import { imageLoader } from "../../lib/images/images";
 import { readFiles } from "../../lib/files/fileRules";
 import {
   answeringChatIds,
@@ -163,12 +165,15 @@ async function readRequest(body, user) {
       ),
       onContext: (size) => learnContext(serverUrl, body.model, size),
       messagesFor: (maxContext) =>
-        buildMessages({
-          messages,
-          maxContext,
-          maxReply: body.max_tokens,
-          seesImages,
-        }),
+        fillImages(
+          buildMessages({
+            messages,
+            maxContext,
+            maxReply: body.max_tokens,
+            seesImages,
+          }),
+          imageLoader(user._id),
+        ),
       payload: {
         ...rest,
         stream: true,

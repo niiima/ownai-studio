@@ -6,8 +6,12 @@ const FileSchema = new mongoose.Schema(
     kind: { type: String, required: true, enum: ["image", "text"] },
     name: { type: String, required: true },
 
-    // An image as a data URL, or the text of a text file or PDF.
+    // An image, see models/Image.js. In messages from before that there is
+    // data instead, a data URL.
+    imageId: { type: mongoose.Schema.Types.ObjectId, ref: "Image" },
     data: { type: String },
+
+    // The text of a text file or PDF.
     text: { type: String },
 
     // Room it takes in the model's context, as an estimate.

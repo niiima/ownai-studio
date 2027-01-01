@@ -3,6 +3,8 @@ import ChatSession from "../../../models/ChatSession.js";
 import mongoose from "mongoose";
 import { recoverDraft } from "../../../lib/chat/draft.js";
 import { projectExists } from "../../../lib/projects/projectExists.js";
+import { deleteImagesOfChats } from "../../../lib/images/images.js";
+import { stopAnswer } from "../../../lib/llama/answers.js";
 import { sendError } from "../../../lib/db/sendError.js";
 import { withUser } from "../../../lib/auth/withUser.js";
 
@@ -145,7 +147,7 @@ async function handler(req, res) {
           {
             returnDocument: "after",
             runValidators: true,
-            // They can hold megabytes of images, and have not changed.
+            // They can be megabytes, and have not changed.
             projection: { messages: 0, draft: 0 },
           }
         ).lean();
@@ -178,6 +180,11 @@ async function handler(req, res) {
           message: "Chat not found",
         });
       }
+
+      // Nobody can read the rest of its answer.
+      stopAnswer(chatId);
+
+      await deleteImagesOfChats([chatId]);
 
       return res.status(200).json({
         success: true,

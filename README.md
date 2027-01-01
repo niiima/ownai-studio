@@ -212,6 +212,7 @@ Browser ── Next.js API routes ──┬── MongoDB    chats, messages, pr
 | `/api/models/:modelId` | DELETE | Remove an added model. Admins only |
 | `/api/models/detect` | POST | The models that the server at `{ address }` has. Admins only |
 | `/api/context` | GET, DELETE | The real context size of a model, or forget it |
+| `/api/images/:id` | GET | An image of one of your messages |
 | `/api/vision` | GET | Which models can see images |
 | `/api/import/claude` | POST | Add chats and projects that were read from a Claude export |
 | `/api/roles` | PUT, DELETE | Change or add one of your roles, or bring back its original text |
@@ -237,7 +238,7 @@ The server saves the answer, so it is not lost when the page is reloaded or clos
 
 A file must fit in the model's context, together with the chat and the answer. Of a longer file, the model gets only the beginning, and the message box says so.
 
-A message can have up to 10 files. They are saved inside the chat, so backups include them, and deleting the chat deletes them. A chat holds about 15 MB.
+A message can have up to 10 files. Backups include them, and deleting the chat deletes them. Images are saved apart from their chat, so a chat can have as many as you like. Its text, with that of its files, can be about 15 MB. Images in chats from before this change move out of the chat with its next message.
 
 ## Long chats
 
