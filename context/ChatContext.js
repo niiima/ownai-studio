@@ -1,6 +1,7 @@
 import {
   createContext,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -10,6 +11,7 @@ import {
 import { toEngine } from "../lib/llama/server";
 import { logError } from "../lib/logError";
 import { responseError } from "../lib/responseError";
+import AccountContext from "./AccountContext";
 import { engines as listedEngines } from "../model/model";
 
 const ChatContext = createContext(null);
@@ -88,6 +90,8 @@ async function requestProject(failure, path, method, body) {
 }
 
 export function ChatProvider({ children }) {
+  const { kept } = useContext(AccountContext);
+
   const [chats, setChats] = useState([]);
   const [projects, setProjects] = useState([]);
 
@@ -942,6 +946,14 @@ export function ChatProvider({ children }) {
       });
 
     if (isFirst) {
+      // After the screen was locked, the same as before, also an archived one.
+      const [last] = kept.openChats;
+
+      if (kept.openChats.length === 1 && chats.some(({ _id }) => _id === last)) {
+        open(last, focused);
+        return;
+      }
+
       const [left, right] = readOpenChats().filter((chatId) =>
         available.some((chat) => chat._id === chatId)
       );
@@ -965,8 +977,11 @@ export function ChatProvider({ children }) {
   useEffect(() => {
     if (!isRestored.current) return;
 
-    saveOpenChats(openChatIds.split(","));
-  }, [openChatIds]);
+    const ids = openChatIds.split(",").filter(Boolean);
+
+    saveOpenChats(ids);
+    if (ids.length) kept.openChats = ids;
+  }, [openChatIds, kept]);
 
   // ==========================================
   // CONTEXT VALUE

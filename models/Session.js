@@ -8,6 +8,12 @@ const SessionSchema = new mongoose.Schema({
 
   user: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
 
+  // For the screen lock, see lib/auth/lock.js. pinTries: wrong PINs since
+  // it was unlocked last.
+  lastActive: { type: Date, default: Date.now },
+  lockedAt: { type: Date },
+  pinTries: { type: Number, default: 0 },
+
   // MongoDB deletes it after this.
   expiresAt: { type: Date, required: true, expires: 0 },
 });

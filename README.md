@@ -141,6 +141,9 @@ Browser ── Next.js API routes ──┬── MongoDB    chats, messages, pr
 | `/api/auth/sign-up` | POST | Ask for an account. The first one is the admin |
 | `/api/auth/sign-in`, `/api/auth/sign-out` | POST | Sign in or out |
 | `/api/auth/password` | POST | Change your own password |
+| `/api/auth/lock` | POST, PUT, DELETE | Lock the screen now, set the PIN and the minutes, or turn the lock off |
+| `/api/auth/unlock` | POST | Unlock with `{ pin }` or the account password, `{ password }` |
+| `/api/auth/active` | POST | Tell the server that the person is using the app |
 | `/api/users` | GET | List the users. Admins only |
 | `/api/users/:userId` | PATCH | `{ action }`: `approve`, `decline`, `block`, `unblock`, `makeAdmin` or `makeUser`. Admins only |
 | `/api/chats` | GET, POST | List or create chats |
@@ -254,6 +257,8 @@ If someone forgets their password, run this on the computer that runs the app. I
 ```bash
 npm run reset-password -- "Sara"
 ```
+
+To lock the app when you are away, set a PIN under **Settings**, **Screen lock**. The app then locks after some minutes without use, 5 unless you choose another number, in every tab of that browser. While it is locked, the server gives out no chats, and answers that are being written continue. After five wrong PINs, or when you forgot it, your account password unlocks the app. An unsent message is still there afterwards, but a file you had added to it, or a message you were editing, is not.
 
 The app opens only on the computer it runs on. Do not expose the app, MongoDB or llama.cpp to the internet.
 

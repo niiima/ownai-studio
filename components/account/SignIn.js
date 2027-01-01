@@ -12,8 +12,11 @@ import { sendJson } from "../../lib/sendJson";
 
 import AccountPage from "./AccountPage";
 
-const INPUT =
+export const INPUT =
   "h-9 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm font-normal outline-none focus-visible:border-ring";
+
+export const LINK =
+  "self-start border-0 bg-transparent p-0 text-sm text-muted-foreground underline";
 
 /*
  * Signs in, or asks for an account. needsSetup: nobody has an account
@@ -125,7 +128,7 @@ export default function SignIn({ needsSetup, isLocal, onDone }) {
       {!needsSetup && (
         <button
           type="button"
-          className="self-start border-0 bg-transparent p-0 text-sm text-muted-foreground underline"
+          className={LINK}
           onClick={() => setIsNew(!isNew)}
         >
           {isNew ? "I have an account" : "I don't have an account"}

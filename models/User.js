@@ -8,6 +8,11 @@ const UserSchema = new mongoose.Schema({
   // See lib/auth/passwords.js. Never sent to the browser.
   password: { type: String, required: true },
 
+  // The screen lock: a PIN, hashed like the password, and the minutes
+  // without use after which it is asked for. Both or neither.
+  pin: { type: String },
+  lockAfter: { type: Number },
+
   role: { type: String, enum: ["admin", "user"], default: "user" },
 
   // "pending" until an admin lets the person in.

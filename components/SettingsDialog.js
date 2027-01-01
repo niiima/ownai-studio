@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import AccountContext from "../context/AccountContext";
 
 import AccountSettings from "./Settings/AccountSettings";
+import LockSettings from "./Settings/LockSettings";
 import ModelSettings from "./Settings/ModelSettings";
 import UserSettings from "./Settings/UserSettings";
 
@@ -32,6 +33,7 @@ export default function SettingsDialog({ onAdded, onClose }) {
             </Dialog.Title>
 
             <AccountSettings />
+            <LockSettings />
 
             {isAdmin && (
               <>
