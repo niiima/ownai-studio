@@ -1,6 +1,7 @@
 import { dbConnect } from "../../config/db.js";
 import AppSettings from "../../models/AppSettings.js";
 import { sendError } from "../../lib/db/sendError.js";
+import { isInDocker } from "../../lib/docker.js";
 import {
   isModelName,
   MODEL_NAME_PROBLEM,
@@ -10,7 +11,8 @@ import { withUser } from "../../lib/auth/withUser.js";
 
 /*
  * { llamaUrl: as saved, envUrl: what is used while that is empty,
- *   networkAccess: whether other computers may use the app }
+ *   networkAccess: whether other computers may use the app,
+ *   inDocker: whether it is started with Docker }
  * PUT changes the fields that are sent.
  */
 async function handler(req, res) {
@@ -62,6 +64,7 @@ async function handler(req, res) {
       llamaUrl: settings?.llamaUrl || "",
       envUrl: process.env.LLAMA_CPP_URL || "",
       networkAccess: Boolean(settings?.networkAccess),
+      inDocker: isInDocker(),
     });
   } catch (error) {
     return sendError(res, "/api/settings", error, "The setting was not saved");

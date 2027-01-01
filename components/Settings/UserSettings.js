@@ -31,6 +31,7 @@ export default function UserSettings() {
 
   const [users, setUsers] = useState(null);
   const [networkAccess, setNetworkAccess] = useState(null);
+  const [inDocker, setInDocker] = useState(false);
   const { busy, error, run } = useAction("UserSettings:");
 
   const load = useCallback(
@@ -52,6 +53,7 @@ export default function UserSettings() {
       );
 
       setNetworkAccess(settings.networkAccess);
+      setInDocker(settings.inDocker);
     });
   }, [run]);
 
@@ -138,10 +140,19 @@ export default function UserSettings() {
 
       {networkAccess && (
         <p className="m-0 text-muted-foreground">
-          Also start the app with <code>npm run start:network</code>, or{" "}
-          <code>npm run dev:network</code> while developing. Use this only on
-          a network you trust: passwords and chats are not encrypted on the
-          way.
+          {inDocker ? (
+            <>
+              Also add <code>APP_ADDRESS=0.0.0.0</code> to the .env file, and
+              run <code>docker compose up -d</code> again.
+            </>
+          ) : (
+            <>
+              Also start the app with <code>npm run start:network</code>, or{" "}
+              <code>npm run dev:network</code> while developing.
+            </>
+          )}{" "}
+          Use this only on a network you trust: passwords and chats are not
+          encrypted on the way.
         </p>
       )}
 
