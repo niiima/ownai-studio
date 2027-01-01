@@ -67,13 +67,13 @@ export default function CommandSettings() {
 
   return (
     <form
-      className="flex flex-col gap-2 border-b border-border pb-4"
+      className="flex flex-col gap-2 border-y border-border py-4"
       onSubmit={(event) => {
         event.preventDefault();
         save(true);
       }}
     >
-      <h3 className="m-0 text-sm font-semibold">Commands</h3>
+      <h3 className="m-0 text-xs font-bold">Commands</h3>
 
       <p className="m-0 text-xs text-muted-foreground">
         Lets the model ask to run commands, in chats where an admin turns this

@@ -12,6 +12,7 @@ A self-hosted chat app for local language models. It runs on **Next.js** and **R
 - Send images, PDFs and text files with a message: choose them, paste them, or drop them on the chat. See [Files](#files).
 - A bar in the message box shows how full the model's context is, and `/compact` makes room in a long chat. See [Long chats](#long-chats).
 - The model can search the web and read pages while it answers. The globe in the message box turns this on for a chat. See [Web search](#web-search).
+- The model can run commands in one folder that you choose. Each one waits until you approve it. See [Run commands](#run-commands).
 - Markdown with tables, highlighted code and copy buttons, or plain text.
 - The model's reasoning, when it sends any, can be shown or hidden.
 - Persian and other right-to-left text is detected per message.
@@ -114,7 +115,8 @@ For a production build, run `npm run build` and then `npm start`.
 ```text
 Browser ── Next.js API routes ──┬── MongoDB    chats, messages, projects
                                 ├── llama.cpp  /v1/chat/completions
-                                └── the web    only for chats with web search on
+                                ├── the web    only for chats with web search on
+                                └── Docker     only for commands that an admin approved
 ```
 
 | Path | Contents |
@@ -150,6 +152,8 @@ Browser ── Next.js API routes ──┬── MongoDB    chats, messages, pr
 | `/api/projects` | GET, POST | List or create projects |
 | `/api/projects/:projectId` | PATCH, DELETE | Change a project, or delete it with its chats. DELETE needs `{ name, chatCount }`: its name, and how many chats it has |
 | `/api/generate-chat-completion` | POST, GET, DELETE | Start, follow or stop the answer or the summary of a chat |
+| `/api/commands/decide` | POST | `{ chatId, id, approve }`: approve or deny a command that is waiting. Admins only, in their own chats |
+| `/api/commands/check` | GET | Whether Docker is ready to run commands. Admins only |
 | `/api/files` | POST | Read the text in a PDF or text file. Nothing is saved |
 | `/api/context` | GET, DELETE | The real context size of a model, or forget it |
 | `/api/vision` | GET | Which models can see images |
@@ -189,6 +193,7 @@ Type `/` in the message box for the commands:
 | `/compact` | The model summarizes the chat, and from then on reads the summary instead of the messages before it. Add what matters most to you, such as `/compact keep the prices` |
 | `/new` | Starts a new chat |
 | `/web` | Turns web search on or off in this chat |
+| `/run` | Turns commands on or off in this chat. Only for admins, when commands are turned on in the settings |
 
 `/compact` deletes nothing. The messages stay in the chat, you can read the summary, and **Undo** makes the model read the messages again.
 
@@ -208,6 +213,27 @@ Press the globe in the message box to let the model search the web and read page
 **Reading.** Pages open in a hidden Chrome or Edge on the computer that runs the app, without your profile, cookies or sign-ins. The model can only open addresses that came from a search, from a page it read, or from your own messages. Your own network and this computer are blocked. Long pages are read in parts, and shortened to fit the model's context.
 
 A web page can contain false information, or text that tries to give the model orders. Check the sources of what matters.
+
+## Run commands
+
+The model can ask to run a command, such as listing files, running a script or changing a file. It is off until an admin sets it up:
+
+1. Install [Docker](https://docs.docker.com/get-started/get-docker/) and start it.
+2. Download the image that the commands run in: `docker pull node:24-bookworm-slim`. It has Node.js and the usual Linux tools, but not git or Python. You can name another image in the settings.
+3. Under **Settings**, **Commands**, enter a folder and press **Turn on**. Use a folder made for this, or one that you have a copy of. This works only on the computer that runs the app.
+4. Press the terminal button in the message box, in each chat that may use it.
+
+The model needs tool calling, as for web search.
+
+Each command is shown before it runs, with **Approve** and **Deny**. Nothing runs until you approve it, also when you close the page. A command that nobody decides about within 30 minutes does not run. What ran, and what it printed, is saved in the chat.
+
+An approved command runs in a new Docker container, which is removed afterwards. It has no internet, limited memory and time, and sees only the folder that you chose. Keep in mind:
+
+- It can read, change and delete **everything in that folder**, and there is no undo. Read the command before you approve it.
+- It can leave files there that do harm when **you** run or open them later, such as a script or a git hook. Check what changed first.
+- Files and web pages can contain text that tries to give the model orders. That is why commands and web search can't be on together in a chat.
+
+Only admins can use this, and only in their own chats. If the app itself runs in a container, it can't start commands.
 
 ## Backup and restore
 
@@ -261,7 +287,7 @@ To use it from other devices on a network that you trust, an admin allows it und
 
 An image from a website, in a message, loads only after you click it. Its address could carry text from your chat.
 
-Chats go only to your MongoDB and llama.cpp servers. With web search on, the model's search words also go to the search service, and the sites it opens see your internet address. The fonts are part of the app, so the page loads nothing from other sites for them.
+Chats go only to your MongoDB and llama.cpp servers. With web search on, the model's search words also go to the search service, and the sites it opens see your internet address. Commands that the model asks for run only after an admin approves them, in a container without internet, see [Run commands](#run-commands). The fonts are part of the app, so the page loads nothing from other sites for them.
 
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
