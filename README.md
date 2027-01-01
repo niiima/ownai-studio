@@ -22,6 +22,8 @@ A self-hosted chat app for local language models. It runs on **Next.js** and **R
 
 **Two chats side by side**
 
+![Two chats next to each other, with projects and chats in the sidebar](docs/images/two-chats.png)
+
 - Open a second chat next to the first, from the chat's header or from the sidebar. Each side has its own message box, model and settings.
 - Drag the divider to resize them. In a narrow window, tabs switch between the two.
 - Both can be asked at once. If your llama.cpp server handles one request at a time, the second answer waits for the first.
