@@ -66,6 +66,7 @@ Copy `.env.example` to `.env` and change the values if yours differ.
 | `BRAVE_SEARCH_API_KEY` | No | Searches the whole web with Brave. See [Web search](#web-search) |
 | `SEARXNG_URL` | No | Searches the whole web with your own SearXNG server. See [the guide](docs/web-search.md) |
 | `WEB_BROWSER_PATH` | No | A Chromium-based browser to read pages with. Defaults to the installed Chrome or Edge |
+| `ALLOWED_HOSTS` | No | Other names to open the app under, see [Security](#security) |
 
 ### 3. Start llama.cpp
 
@@ -238,7 +239,11 @@ An export holds private chats, so never add it to git.
 
 ## Security
 
-There is no sign-in: anyone who can open the app can read and delete every chat. Do not expose the app, MongoDB or llama.cpp to the internet.
+There is no sign-in: anyone who can open the app can read and delete every chat. So it opens only on the computer it runs on. Do not expose the app, MongoDB or llama.cpp to the internet.
+
+To use it from other devices on a network that you trust, start it with `npm start -- -H 0.0.0.0` and open the IP address of this computer. To use a name instead, such as `my-pc.local`, add it to `ALLOWED_HOSTS` in `.env`, separated by commas, and build again.
+
+An image from a website, in a message, loads only after you click it. Its address could carry text from your chat.
 
 Chats go only to your MongoDB and llama.cpp servers. With web search on, the model's search words also go to the search service, and the sites it opens see your internet address. The fonts are part of the app, so the page loads nothing from other sites for them.
 
