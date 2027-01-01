@@ -122,7 +122,7 @@ export default function BackupBar({ onReload }) {
       if (!response.ok) {
         throw await responseError(
           response,
-          "This file is not a LlamaChat Studio backup."
+          "This file is not an OwnAI Studio backup."
         );
       }
 

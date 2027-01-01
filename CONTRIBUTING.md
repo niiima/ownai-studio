@@ -1,4 +1,4 @@
-# Contributing to LlamaChat Studio
+# Contributing to OwnAI Studio
 
 Thank you for helping. Bug reports, documentation fixes and small improvements are as welcome as new features.
 
@@ -6,7 +6,7 @@ Please be kind and patient, and keep criticism about the work, not the person.
 
 ## Report a bug or suggest an idea
 
-Open an [issue](https://github.com/niiima/llama-chat-studio/issues/new/choose). Remove private chat text, passwords and connection strings from logs and screenshots first.
+Open an [issue](https://github.com/niiima/ownai-studio/issues/new/choose). Remove private chat text, passwords and connection strings from logs and screenshots first.
 
 Report security problems as described in [SECURITY.md](SECURITY.md), not in a public issue.
 
@@ -19,7 +19,7 @@ Follow the [quick start](README.md#quick-start) with your own fork.
 Use a separate database while you develop, so that you cannot damage your real chats:
 
 ```env
-MONGODB_URI=mongodb://127.0.0.1:27017/llamachat_dev
+MONGODB_URI=mongodb://127.0.0.1:27017/ownai_dev
 ```
 
 You do not need a large model. Any small GGUF model that llama.cpp can run will do, once it is listed in `model/model.js`. Leave your personal model entries out of the pull request.

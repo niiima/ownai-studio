@@ -1,8 +1,8 @@
 {
     "dir": "ltr",
     "lang": "en",
-    "name": "LlamaChat Studio",
-    "short_name": "LlamaChat",
+    "name": "OwnAI Studio",
+    "short_name": "OwnAI",
     "description": "Private chat with language models on your own computer",
     "scope": "/",
     "start_url": "/",

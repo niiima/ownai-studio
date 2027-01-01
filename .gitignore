@@ -14,6 +14,7 @@ pnpm-lock.yaml
 public/fonts/IRANSans*
 
 # Backups hold private chats
+ownai-backup-*
 llamachat-backup-*
 
 # Claude exports hold private chats

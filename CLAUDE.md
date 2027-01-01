@@ -1,4 +1,4 @@
-# LlamaChat Studio
+# OwnAI Studio
 
 Local chat app: Next.js (Pages Router), React 19, JavaScript, MongoDB through Mongoose, and a llama.cpp server. Read `README.md` for setup and the API, and `CONTRIBUTING.md` for code rules.
 

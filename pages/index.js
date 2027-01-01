@@ -259,7 +259,7 @@ export default function MyPage() {
 
   const head = (
     <Head>
-      <title>LlamaChat Studio</title>
+      <title>OwnAI Studio</title>
     </Head>
   );
 

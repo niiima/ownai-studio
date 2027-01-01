@@ -1,4 +1,4 @@
-# LlamaChat Studio
+# OwnAI Studio
 
 A self-hosted chat app for local language models. It runs on **Next.js** and **React**, stores chats in **MongoDB**, and gets its answers from a **llama.cpp** server.
 
@@ -48,8 +48,8 @@ You need:
 ### 1. Install
 
 ```bash
-git clone https://github.com/niiima/llama-chat-studio.git
-cd llama-chat-studio
+git clone https://github.com/niiima/ownai-studio.git
+cd ownai-studio
 npm install
 ```
 
@@ -204,7 +204,7 @@ A web page can contain false information, or text that tries to give the model o
 
 ## Backup and restore
 
-**Back up chats**, below the chat list, downloads every chat, project and added model as one JSON file named `llamachat-backup-<date>.json`. Archived chats are included. Keep a copy on another drive. The file is not encrypted, so store it like the chats themselves, and never add it to git.
+**Back up chats**, below the chat list, downloads every chat, project and added model as one JSON file named `ownai-backup-<date>.json`. Archived chats are included. Keep a copy on another drive. The file is not encrypted, so store it like the chats themselves, and never add it to git.
 
 **Restore** reads such a file and adds the chats and projects that are missing. That includes ones you deleted after the backup. It never changes or removes what you have now, which means:
 

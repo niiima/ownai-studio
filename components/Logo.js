@@ -1,5 +1,5 @@
 /*
- * The LlamaChat Studio mark: a speech bubble that is also a llama.
+ * The OwnAI Studio mark: a speech bubble that is also a llama.
  * public/icon.svg and the favicon show the same drawing on a tile.
  */
 export default function Logo({ className }) {

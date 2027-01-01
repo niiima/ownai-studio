@@ -4,7 +4,7 @@
 
 Please do not describe a vulnerability in a public issue.
 
-If the repository's [Security page](https://github.com/niiima/llama-chat-studio/security) has a **Report a vulnerability** button, use it. Otherwise, open an issue that only asks for a private way to contact the maintainer, without any details.
+If the repository's [Security page](https://github.com/niiima/ownai-studio/security) has a **Report a vulnerability** button, use it. Otherwise, open an issue that only asks for a private way to contact the maintainer, without any details.
 
 Include the steps to reproduce the problem and what an attacker could do with it.
 

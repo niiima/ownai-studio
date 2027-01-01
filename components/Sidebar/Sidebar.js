@@ -96,7 +96,7 @@ export default function Sidebar({ strip, children }) {
           <div inert={isSlim} className="app-aside-panel @container">
             <div className="flex h-14 shrink-0 items-center gap-2 pr-2 pl-4">
               <span className="min-w-0 flex-1 truncate text-[0.95rem] font-bold @max-[13rem]:text-[0.8rem]">
-                LlamaChat Studio
+                OwnAI Studio
               </span>
 
               <Button
