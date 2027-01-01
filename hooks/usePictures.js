@@ -6,6 +6,14 @@ import { NO_PICTURES } from "../lib/images/pictures";
 // must not come in late each time.
 const known = new Map();
 
+const CHANGED = "picture-models-changed";
+
+// After the image server was changed in the settings.
+export function forgetPictureModels() {
+  known.clear();
+  window.dispatchEvent(new Event(CHANGED));
+}
+
 const STORAGE_KEY = "pictureModels";
 
 // The image models that were chosen in this browser: { create, edit }.
@@ -31,6 +39,16 @@ export default function usePictures(modelKey) {
 
   useEffect(() => setChosen(chosenPictureModels()), []);
 
+  // Counts the changes, to ask again.
+  const [changes, setChanges] = useState(0);
+
+  useEffect(() => {
+    const change = () => setChanges((count) => count + 1);
+
+    window.addEventListener(CHANGED, change);
+    return () => window.removeEventListener(CHANGED, change);
+  }, []);
+
   useEffect(() => {
     let isCurrent = true;
 
@@ -52,7 +70,7 @@ export default function usePictures(modelKey) {
     return () => {
       isCurrent = false;
     };
-  }, [modelKey]);
+  }, [modelKey, changes]);
 
   const choose = (kind, key) => {
     try {

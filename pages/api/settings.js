@@ -37,8 +37,23 @@ async function readCommands(sent) {
   return problem ? { problem } : { commands: { enabled, image, folder } };
 }
 
+// An address as it is saved, "" when it is empty, or { problem }.
+function readAddress(sent) {
+  const address = String(sent ?? "").trim();
+  const url = address ? serverUrl(address) : "";
+
+  if (url !== null) return { url };
+
+  return {
+    problem: isModelName(address)
+      ? MODEL_NAME_PROBLEM
+      : "This is not a server address.",
+  };
+}
+
 /*
  * { llamaUrl: as saved, envUrl: what is used while that is empty,
+ *   pictures: { url, model, canEdit }, the image server,
  *   networkAccess: whether other computers may use the app,
  *   commands: { enabled, folder, image, defaultImage },
  *   inDocker: whether it is started with Docker }
@@ -61,18 +76,27 @@ async function handler(req, res) {
       const fields = {};
 
       if (req.body?.llamaUrl !== undefined) {
-        const address = String(req.body.llamaUrl ?? "").trim();
+        const { url, problem } = readAddress(req.body.llamaUrl);
 
-        fields.llamaUrl = address ? serverUrl(address) : "";
-
-        if (fields.llamaUrl === null) {
-          return res.status(400).json({
-            success: false,
-            message: isModelName(address)
-              ? MODEL_NAME_PROBLEM
-              : "This is not a server address.",
-          });
+        if (problem) {
+          return res.status(400).json({ success: false, message: problem });
         }
+
+        fields.llamaUrl = url;
+      }
+
+      if (req.body?.pictures) {
+        const { url, problem } = readAddress(req.body.pictures.url);
+
+        if (problem) {
+          return res.status(400).json({ success: false, message: problem });
+        }
+
+        fields.pictures = {
+          url,
+          model: String(req.body.pictures.model ?? "").trim().slice(0, 200),
+          canEdit: req.body.pictures.canEdit === true,
+        };
       }
 
       if (typeof req.body?.networkAccess === "boolean") {
@@ -116,6 +140,11 @@ async function handler(req, res) {
       success: true,
       llamaUrl: settings?.llamaUrl || "",
       envUrl: process.env.LLAMA_CPP_URL || "",
+      pictures: {
+        url: settings?.pictures?.url || "",
+        model: settings?.pictures?.model || "",
+        canEdit: Boolean(settings?.pictures?.canEdit),
+      },
       networkAccess: Boolean(settings?.networkAccess),
       commands: {
         enabled: Boolean(settings?.commands?.enabled),

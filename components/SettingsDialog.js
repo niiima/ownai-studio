@@ -10,6 +10,7 @@ import AccountSettings from "./Settings/AccountSettings";
 import CommandSettings from "./Settings/CommandSettings";
 import LockSettings from "./Settings/LockSettings";
 import ModelSettings from "./Settings/ModelSettings";
+import PictureSettings from "./Settings/PictureSettings";
 import RoleSettings from "./Settings/RoleSettings";
 import UserSettings from "./Settings/UserSettings";
 
@@ -42,6 +43,7 @@ export default function SettingsDialog({ onAdded, onClose }) {
               <>
                 <UserSettings />
                 <ModelSettings onAdded={onAdded} />
+                <PictureSettings />
                 <CommandSettings />
               </>
             )}

@@ -7,6 +7,15 @@ const AppSettingsSchema = new mongoose.Schema({
   // The default model server. Empty: the one in LLAMA_CPP_URL.
   llamaUrl: { type: String, default: "" },
 
+  // The image server, for "/image", and its model. Empty: the image
+  // models of the model server, if it has any. canEdit: whether the model
+  // also changes images, which most servers don't tell.
+  pictures: {
+    url: { type: String, default: "" },
+    model: { type: String, default: "" },
+    canEdit: { type: Boolean, default: false },
+  },
+
   // Whether other computers may use the app. It also has to be started
   // for that, see "start:network" in package.json.
   networkAccess: { type: Boolean, default: false },

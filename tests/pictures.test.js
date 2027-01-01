@@ -10,9 +10,11 @@ import {
   pictureModel,
   pictureName,
   pictureProblem,
+  readImageServer,
   readPictureModels,
   readPictureRequest,
   readShape,
+  sizeLike,
 } from "../lib/images/pictures.js";
 
 const model = (id, input, output, more) => ({
@@ -149,10 +151,19 @@ const PNG = Buffer.from(
 async function make(handler, request, signal) {
   const asked = [];
   const server = http.createServer(async (req, res) => {
-    let body = "";
+    const parts = [];
 
-    for await (const part of req) body += part;
-    asked.push({ url: req.url, body: JSON.parse(body) });
+    for await (const part of req) parts.push(part);
+
+    const type = req.headers["content-type"];
+    const data = Buffer.concat(parts);
+
+    asked.push({
+      url: req.url,
+      body: type.startsWith("multipart/")
+        ? await new Response(data, { headers: { "Content-Type": type } }).formData()
+        : JSON.parse(data),
+    });
     handler(res);
   });
 
@@ -219,4 +230,108 @@ test("Stop ends the request", async () => {
     make(() => controller.abort(), {}, controller.signal),
     { name: "AbortError" },
   );
+});
+
+// As of sd-server, and of other servers that only list names.
+const plainList = { data: [{ id: "sd-cpp-local", object: "model" }] };
+
+test("an image server that doesn't tell what its model makes can be used", () => {
+  const { models, isPlain } = readImageServer(plainList, {});
+
+  assert.equal(isPlain, true);
+  assert.deepEqual(models.create, [{ key: "sd-cpp-local", name: "sd-cpp-local" }]);
+  assert.deepEqual(models.edit, []);
+
+  const chosen = readImageServer(plainList, { model: "flux", canEdit: true });
+
+  assert.equal(chosen.models.create[0].key, "flux");
+  assert.equal(chosen.models.edit[0].key, "flux");
+
+  // Off, or busy: asking it for a picture tells what is wrong.
+  assert.equal(canMakePictures(readImageServer(null, {}).models), true);
+});
+
+test("an image server that tells is believed", () => {
+  const reply = {
+    data: [
+      model("paint", ["text"], ["image"]),
+      model("draw", ["text"], ["image"]),
+      model("change", ["text", "image"], ["image"]),
+    ],
+  };
+  const { models, isPlain } = readImageServer(reply, { model: "draw" });
+
+  assert.equal(isPlain, false);
+  assert.deepEqual(models.create.map(({ key }) => key), ["draw"]);
+  assert.deepEqual(models.edit.map(({ key }) => key), ["change"]);
+});
+
+test("a changed picture keeps its shape", () => {
+  assert.equal(sizeLike(1024, 512), "1024x512");
+  assert.equal(sizeLike(4000, 3000), "1184x880");
+  assert.equal(sizeLike(1000, 20), "1008x256");
+});
+
+// The start of a JPEG of 640 x 480, with a part before its size.
+const JPEG = Buffer.from(
+  "ffd8ffe000044142ffc000110801e0028003012200021101031101",
+  "hex",
+);
+
+test("a plain server gets an image as a form", async () => {
+  const { asked } = await make(sendPicture, {
+    isPlain: true,
+    loadImage: async () => `data:image/jpeg;base64,${JPEG.toString("base64")}`,
+  });
+  const { url, body } = asked[0];
+
+  assert.equal(url, "/v1/images/edits");
+  assert.equal(body.get("prompt"), "a boat");
+  assert.equal(body.get("size"), "640x480");
+  assert.equal(body.get("response_format"), "b64_json");
+  assert.deepEqual(Buffer.from(await body.get("image").arrayBuffer()), JPEG);
+
+  const created = await make(sendPicture, { isPlain: true, model: "" });
+
+  assert.deepEqual(created.asked[0].body, {
+    prompt: "a boat",
+    size: "1024x512",
+    response_format: "b64_json",
+  });
+});
+
+test("what is wrong with an image server is told", async () => {
+  const answer = (status, body) => (res) => {
+    res.statusCode = status;
+    res.end(JSON.stringify(body));
+  };
+
+  await assert.rejects(
+    make(answer(404, { error: { message: "File Not Found" } }), { isPlain: true }),
+    /can't make pictures.*File Not Found/,
+  );
+  await assert.rejects(
+    make(answer(404, {}), {
+      isPlain: true,
+      loadImage: async () => `data:image/jpeg;base64,${JPEG.toString("base64")}`,
+    }),
+    /can't change images/,
+  );
+  await assert.rejects(
+    make(answer(500, { error: "server_error", message: "out of memory" })),
+    /out of memory/,
+  );
+  await assert.rejects(
+    make((res) => res.destroy(), { isPlain: true }),
+    /stopped before the picture was done/,
+  );
+  await assert.rejects(async () => {
+    const events = makePicture(
+      { model: "a", prompt: "b", size: "16x16", isPlain: true },
+      undefined,
+      "http://127.0.0.1:9",
+    );
+
+    await events.next();
+  }, /cannot be reached/);
 });

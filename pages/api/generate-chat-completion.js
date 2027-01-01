@@ -147,7 +147,7 @@ async function readPicture({ model, messages, image_models }, user) {
     return { problem: "Write after /image what to make, such as /image a red boat." };
   }
 
-  const { url, models } = await pictureServer(model);
+  const { url, models, isPlain } = await pictureServer(model);
   const problem = pictureProblem(files, models);
 
   if (problem) return { problem };
@@ -163,6 +163,7 @@ async function readPicture({ model, messages, image_models }, user) {
       model: maker,
       prompt,
       size,
+      isPlain,
       loadImage:
         source &&
         (async () =>
