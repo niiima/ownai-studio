@@ -16,6 +16,7 @@ A self-hosted chat app for local language models. It runs on **Next.js** and **R
 
 - Answers stream in as the model writes them. You can stop one, regenerate the last one, or edit a message and send it again. Resending replaces everything after that message.
 - Send images, PDFs and text files with a message: choose them, paste them, or drop them on the chat. See [Files](#files).
+- Make pictures with an image model, if your model server has one. The chat model can talk about them afterwards. See [Make pictures](#make-pictures).
 - A bar in the message box shows how full the model's context is, and `/compact` makes room in a long chat. See [Long chats](#long-chats).
 - The model can search the web and read pages while it answers. The globe in the message box turns this on for a chat. See [Web search](#web-search).
 - The model can run commands in one folder that you choose. Each one waits until you approve it. You can also approve them all, for an answer or a chat. See [Run commands](#run-commands).
@@ -215,6 +216,7 @@ Browser ── Next.js API routes ──┬── MongoDB    chats, messages, pr
 | `/api/context` | GET, DELETE | The real context size of a model, or forget it |
 | `/api/images/:id` | GET | An image of one of your messages |
 | `/api/vision` | GET | Which models can see images |
+| `/api/pictures?model=` | GET | The image models on the server of this chat model |
 | `/api/import/claude` | POST | Add chats and projects that were read from a Claude export |
 | `/api/roles` | PUT, DELETE | Change or add one of your roles, or bring back its original text |
 | `/api/backup` | GET, POST | Download a backup, or add what is missing from one |
@@ -242,6 +244,18 @@ A file must fit in the model's context, together with the chat and the answer. O
 
 A message can have up to 10 files. Backups include them, and deleting the chat deletes them. Images are saved apart from their chat, so a chat can have as many as you like. Its text, with that of its files, can be about 15 MB. Images in chats from before this change move out of the chat with its next message.
 
+## Make pictures
+
+This is optional, and needs an image model such as FLUX or Qwen Image. llama.cpp has none, so your model server must offer one besides the chat models, for example a gateway in front of llama.cpp and ComfyUI. Without an image model, the app shows nothing of this.
+
+- Press the picture button in the message box, or write `/image a red boat at sunset`. Add `16:9`, `9:16`, `4:3`, `3:4`, `3:2` or `2:3` at the end for another shape than a square.
+- To change a picture, attach it and write what to change, such as `/image make it night`. This needs a model that edits images.
+- Afterwards you can go on with the chat model. One that can see images gets the picture, and another only what you asked for.
+
+A picture can take some minutes, above all when the chat model has to leave the graphics card first. **Stop** works meanwhile.
+
+The app finds the image models in the list of the server of the chosen chat model, `GET /v1/models`: the ones with `"image"` in `architecture.output_modalities`. With `"image"` in `input_modalities` too, a model is for changing pictures. The app sends `POST /v1/images/generations` with `model`, `prompt` and `size`, or `POST /v1/images/edits` as JSON with `model`, `prompt` and `image` in base64, and expects `data[0].b64_json`.
+
 ## Long chats
 
 The bar in the message box shows how much of the room for messages is used. Click it for the details. When a chat is too long, the oldest messages are no longer sent, and a line in the chat shows where that starts. The numbers are estimates.
@@ -251,6 +265,7 @@ Type `/` in the message box for the commands:
 | Command | What it does |
 | --- | --- |
 | `/compact` | The model summarizes the chat, and from then on reads the summary instead of the messages before it. Add what matters most to you, such as `/compact keep the prices` |
+| `/image` | Makes a picture of what you write after it. Only with an image model, see [Make pictures](#make-pictures) |
 | `/new` | Starts a new chat |
 | `/web` | Turns web search on or off in this chat |
 | `/run` | Turns commands on or off in this chat. Only for admins, when commands are turned on in the settings |

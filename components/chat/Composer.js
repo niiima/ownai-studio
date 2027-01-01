@@ -11,6 +11,7 @@ import {
 import {
   ArrowUpIcon,
   GlobeIcon,
+  ImageIcon,
   TerminalIcon,
   PaperclipIcon,
   SquareIcon,
@@ -19,12 +20,19 @@ import {
 import { InputGroupButton } from "@/components/ui/input-group";
 import { useMessageScroller } from "@/components/ui/message-scroller";
 
+import usePictures from "../../hooks/usePictures";
 import useVision, { fetchVision } from "../../hooks/useVision";
 import { matchCommands, readCommand } from "../../lib/chat/commands";
 import { contextOf, roomForMessages } from "../../lib/chat/contextSize";
 import { MAX_FILES } from "../../lib/files/fileRules";
 import { importProject, isZipFile } from "../../lib/files/importProject";
 import { readFile } from "../../lib/files/readFile";
+import {
+  canMakePictures,
+  pictureModel,
+  pictureProblem,
+  readPictureRequest,
+} from "../../lib/images/pictures";
 import { canSeeImages } from "../../lib/llama/vision";
 import AccountContext from "../../context/AccountContext";
 import ChatContext from "../../context/ChatContext";
@@ -36,6 +44,7 @@ import ContextBar from "./ContextBar";
 import FileList from "./FileList";
 import MessageBox from "./MessageBox";
 import ModelPicker from "./ModelPicker";
+import PictureBar from "./PictureBar";
 
 const EMPTY = { text: "", files: [] };
 
@@ -131,18 +140,29 @@ export default function Composer({
   const { text, files } = draft;
   const isStopping = Boolean(stopping && !stopping.problem);
 
+  const pictures = usePictures(pane.engine.key);
+  const hasPictures = canMakePictures(pictures.models);
+
+  // Without an image model, the server says so.
+  const isPicture = hasPictures && readPictureRequest(text) !== null;
+  const pictureRefusal = isPicture
+    ? pictureProblem(files, pictures.models)
+    : null;
+
   const vision = useVision(
-    files.some((file) => file.kind === "image"),
+    !isPicture && files.some((file) => file.kind === "image"),
     pane.engine.key
   );
 
-  const problem = fileProblem(
-    files,
-    pane,
-    vision,
-    engines,
-    context.use?.room ?? roomForMessages(contextOf(pane)),
-  );
+  const problem = isPicture
+    ? pictureRefusal && { text: pictureRefusal, isBlocking: true }
+    : fileProblem(
+        files,
+        pane,
+        vision,
+        engines,
+        context.use?.room ?? roomForMessages(contextOf(pane)),
+      );
 
   // ==========================================
   // COMMANDS
@@ -154,10 +174,27 @@ export default function Composer({
   // The text for which Escape closed the menu.
   const [closedFor, setClosedFor] = useState(null);
 
-  const commands = text === closedFor ? [] : matchCommands(text, pane.canRunCommands);
+  const commands = text === closedFor ? [] : matchCommands(text, pane.canRunCommands, hasPictures);
   const active = commands[Math.min(activeIndex, commands.length - 1)];
 
+  const startPicture = () => {
+    updateDraft(({ text }) => {
+      if (readPictureRequest(text) !== null) return { text };
+
+      // What was typed of a command is replaced by it.
+      const isCommand = /^\/\S*$/.test(text);
+
+      return { text: `/image ${isCommand ? "" : text}` };
+    });
+    inputRef.current?.focus();
+  };
+
   const runCommand = ({ name, argument = "" }) => {
+    if (name === "image") {
+      startPicture();
+      return;
+    }
+
     const refusal =
       name === "compact" &&
       (isBusy
@@ -219,6 +256,7 @@ export default function Composer({
     Boolean(text.trim() || files.length) &&
     !files.some((file) => file.isReading) &&
     !problem?.isBlocking &&
+    !(isPicture && !readPictureRequest(text)) &&
     Boolean(pane.engine.key) &&
     !isBusy;
 
@@ -401,17 +439,32 @@ export default function Composer({
             active ? optionId(menuId, active.name) : undefined
           }
           top={
-            files.length > 0 && (
-              <FileList
-                files={files}
-                onRemove={(index) =>
-                  updateDraft((previous) => ({
-                    files: previous.files.filter(
-                      (_, item) => item !== index
-                    ),
-                  }))
-                }
-              />
+            (files.length > 0 || isPicture) && (
+              <div className="flex min-w-0 flex-col gap-2">
+                <FileList
+                  files={files}
+                  onRemove={(index) =>
+                    updateDraft((previous) => ({
+                      files: previous.files.filter(
+                        (_, item) => item !== index
+                      ),
+                    }))
+                  }
+                />
+
+                {isPicture && !pictureRefusal && (
+                  <PictureBar
+                    isEdit={files.length > 0}
+                    models={pictures.models[files.length ? "edit" : "create"]}
+                    value={
+                      pictureModel(files, pictures.models, pictures.chosen).key
+                    }
+                    onPick={(key) =>
+                      pictures.choose(files.length ? "edit" : "create", key)
+                    }
+                  />
+                )}
+              </div>
             )
           }
         >
@@ -452,6 +505,18 @@ export default function Composer({
           >
             <GlobeIcon />
           </InputGroupButton>
+
+          {hasPictures && (
+            <InputGroupButton
+              size="icon-sm"
+              className="rounded-full"
+              title="Make a picture"
+              aria-label="Make a picture"
+              onClick={startPicture}
+            >
+              <ImageIcon />
+            </InputGroupButton>
+          )}
 
           {pane.canRunCommands && (
             <InputGroupButton

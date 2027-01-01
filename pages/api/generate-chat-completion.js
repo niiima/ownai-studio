@@ -7,6 +7,14 @@ import { buildMessages } from "../../lib/chat/buildMessages";
 import { saveSummary } from "../../lib/chat/saveSummary";
 import { fillImages } from "../../lib/images/imageData";
 import { imageLoader } from "../../lib/images/images";
+import { makePicture } from "../../lib/images/makePicture";
+import {
+  pictureModel,
+  pictureProblem,
+  readPictureRequest,
+  readShape,
+} from "../../lib/images/pictures";
+import { pictureServer } from "../../lib/images/pictureServer";
 import { readFiles } from "../../lib/files/fileRules";
 import {
   answeringChatIds,
@@ -129,6 +137,41 @@ async function readTools(
       };
 }
 
+// What generate() needs to make the picture that the last message asks
+// for, or { problem }.
+async function readPicture({ model, messages, image_models }, user) {
+  const { content, files = [] } = messages.at(-1);
+  const { prompt, size } = readShape(readPictureRequest(content));
+
+  if (!prompt) {
+    return { problem: "Write after /image what to make, such as /image a red boat." };
+  }
+
+  const { url, models } = await pictureServer(model);
+  const problem = pictureProblem(files, models);
+
+  if (problem) return { problem };
+
+  const maker = pictureModel(files, models, image_models).key;
+  const [source] = files;
+
+  return {
+    serverUrl: url,
+    stream: makePicture,
+    engine: maker,
+    payload: {
+      model: maker,
+      prompt,
+      size,
+      loadImage:
+        source &&
+        (async () =>
+          source.data ||
+          (await imageLoader(user._id)([source.imageId])).get(source.imageId)),
+    },
+  };
+}
+
 // What generate() needs to ask the model server, or { problem }.
 async function readRequest(body, user) {
   const {
@@ -138,6 +181,7 @@ async function readRequest(body, user) {
     max_context,
     web_access,
     run_commands,
+    image_models,
     ...rest
   } = body;
 
@@ -266,12 +310,19 @@ async function start(req, res) {
     });
   }
 
+  answer.isPicture =
+    job.type !== "compact" &&
+    messages.at(-1)?.role === "user" &&
+    readPictureRequest(messages.at(-1).content) !== null;
+
   let request;
 
   try {
     request = await (job.type === "compact"
       ? readCompactRequest({ ...req.body, job })
-      : readRequest(req.body, req.user));
+      : answer.isPicture
+        ? readPicture(req.body, req.user)
+        : readRequest(req.body, req.user));
   } catch (error) {
     release(answer);
     throw error;
@@ -299,8 +350,8 @@ async function start(req, res) {
   }
 
   await generate(answer, {
-    ...request,
     engine: model,
+    ...request,
     saveDraft: (draft) => saveDraft(chatId, draft),
     save: async (message) => {
       const { problem, ...saved } = await addMessage(chatId, message);
