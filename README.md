@@ -2,6 +2,10 @@
 
 A self-hosted chat app for local language models. It runs on **Next.js** and **React**, stores chats in **MongoDB**, and gets its answers from a **llama.cpp** server.
 
+![A local model builds a small habit tracker, asks before each command, and the app opens in the preview](docs/images/demo.gif)
+
+*Gemma 4 26B, running on a home computer, builds a small app, and **Preview** opens it. The waiting is sped up: this took about three minutes.*
+
 > **Status:** in active development. It is meant for use on your own computer, or on a network you trust. See [Security](#security).
 
 ## Features
@@ -310,6 +314,8 @@ Node.js projects with npm, pnpm or Yarn work. Private repositories, other Git si
 Installing runs code of the project and its packages. It runs in a container that sees only that project, and reaches the internet but not this computer or your network. It can read and send everything in the project, so take passwords and keys out first. Only install projects that you trust that far.
 
 ### Preview
+
+![The finished answer, with the preview of the app running above the message box](docs/images/build-an-app.png)
 
 When there is a website or a Node.js app in the folder, or in a folder right inside it, **Preview** above the message box runs it and opens it in a new tab. It looks for a start script in `package.json`, then for `app.js`, `server.js`, `index.js` or `main.js`, and then for `index.html`. Once its packages are installed, it also uses the `preview` and `dev` scripts of tools such as Vite.
 
