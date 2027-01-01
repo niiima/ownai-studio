@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { extractText } from "../lib/files/extractText.js";
 import { MAX_FILES, MAX_TEXT_LENGTH, readFiles } from "../lib/files/fileRules.js";
 import { pageText } from "../lib/files/pdfLines.js";
+import { scannedPages } from "../lib/files/scannedPages.js";
 import { canSeeImages } from "../lib/llama/vision.js";
 
 const image = {
@@ -110,12 +111,38 @@ test("the text of a PDF is read", async () => {
   assert.equal(pages, 1);
 });
 
-test("scanned and damaged PDFs have a problem", async () => {
-  assert.match(
-    (await extractText(pdfOf("0 0 10 10 re f"))).problem,
-    /may be a scan/
+test("a PDF without text says which pages to send as images", async () => {
+  const read = await extractText(pdfOf("0 0 10 10 re f"));
+
+  assert.equal(read.problem, undefined);
+  assert.equal(read.text, "");
+  assert.deepEqual(read.scanned, [1]);
+
+  const withText = await extractText(
+    pdfOf("BT /F 12 Tf 10 50 Td (Hello PDF) Tj ET")
   );
 
+  assert.deepEqual(withText.scanned, []);
+});
+
+test("scanned pages are told from pages with text", () => {
+  const page = "A page with its own text.";
+
+  assert.deepEqual(scannedPages([page, "", `${page} More.`]), [2]);
+  // What scanner apps write, and page numbers.
+  assert.deepEqual(scannedPages(["Scanned by SomeApp", page]), [1]);
+  assert.deepEqual(scannedPages(["Page 1", "Page 2", "3", "۴"]), [1, 2, 3, 4]);
+  assert.deepEqual(
+    scannedPages(["A sentence that is on page 1", "A sentence that is on page 2"]),
+    []
+  );
+  // A short page is not a scan for that, and long ones can repeat.
+  assert.deepEqual(scannedPages(["Thank you"]), []);
+  assert.deepEqual(scannedPages(["long ".repeat(20), "long ".repeat(20)]), []);
+  assert.deepEqual(scannedPages([]), []);
+});
+
+test("damaged PDFs have a problem", async () => {
   assert.match(
     (await extractText(Buffer.from("%PDF-1.4 junk"))).problem,
     /damaged/

@@ -19,7 +19,7 @@ import {
 import { InputGroupButton } from "@/components/ui/input-group";
 import { useMessageScroller } from "@/components/ui/message-scroller";
 
-import useVision from "../../hooks/useVision";
+import useVision, { fetchVision } from "../../hooks/useVision";
 import { matchCommands, readCommand } from "../../lib/chat/commands";
 import { contextOf, roomForMessages } from "../../lib/chat/contextSize";
 import { MAX_FILES } from "../../lib/files/fileRules";
@@ -296,13 +296,28 @@ export default function Composer({
           continue;
         }
 
-        const file = await readFile(source);
+        const { files: read, note } = await readFile(source, {
+          // Its own place is free for it, and for a page of a scan.
+          room: MAX_FILES - drafts[chatId].files.length + 1,
+          seesImages: async () =>
+            canSeeImages(
+              await fetchVision(pane.engine.key),
+              pane.engine.key
+            ) !== false,
+        });
 
+        // Others may have been added while this one was read.
         updateDraft((previous) => ({
-          files: previous.files.map((item) =>
-            item.id === id ? { id, ...file } : item
-          ),
+          files: previous.files
+            .flatMap((item) =>
+              item.id === id
+                ? read.map((file, index) => ({ id: `${id}-${index}`, ...file }))
+                : item
+            )
+            .slice(0, MAX_FILES),
         }));
+
+        if (note) setErrors((previous) => [...previous, note]);
       } catch (error) {
         updateDraft((previous) => ({
           files: previous.files.filter((item) => item.id !== id),

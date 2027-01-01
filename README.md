@@ -235,7 +235,8 @@ The server saves the answer, so it is not lost when the page is reloaded or clos
 ## Files
 
 - **Images** need a model that can see them. llama.cpp must load it with its matching `mmproj` file, see [the llama.cpp docs](https://github.com/ggml-org/llama.cpp/blob/master/docs/multimodal.md). The app asks the server which models can, and tells you when the chosen one can't. Images are made smaller before they are saved, and lose hidden details such as where a photo was taken.
-- **PDFs and text files**, such as code, CSV and Markdown, work with every model, because only their text is sent. A scanned PDF has no text: send its pages as images. Save a Word document as PDF first.
+- **PDFs and text files**, such as code, CSV and Markdown, work with every model, because only their text is sent. Save a Word document as PDF first.
+- **Scanned PDFs** need a model that can see images. Pages without text become images by themselves, one for each page, and empty pages are left out. A PDF with text and scans is sent as both. Each scanned page counts as a file, so split a scan of more than 10 pages and send the parts in several messages.
 
 A file must fit in the model's context, together with the chat and the answer. Of a longer file, the model gets only the beginning, and the message box says so.
 
