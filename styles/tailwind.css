@@ -15,6 +15,7 @@
 @source "../components/chat";
 @source "../components/Sidebar";
 @source "../components/Settings";
+@source "../components/account";
 @source "../components/ChatComponent.js";
 @source "../components/ChatPanes.js";
 @source "../components/ConnectionProblem.js";
