@@ -83,7 +83,9 @@ export default function Sidebar({ strip, children }) {
         data-size={aside}
         className="app-aside"
       >
-        <div className="flex h-full overflow-hidden border-r border-border bg-card">
+        {/* Clip, not hidden: scrollIntoView or focus() in the list would
+            scroll a hidden one sideways, and the icons out of sight. */}
+        <div className="flex h-full overflow-clip border-r border-border bg-card">
           <div className="flex w-14 shrink-0 flex-col border-r border-border bg-background">
             <div className="flex h-14 shrink-0 items-center justify-center">
               <Logo className="h-8 w-auto" />
