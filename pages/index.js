@@ -7,6 +7,7 @@ import ChatComponent from "../components/ChatComponent";
 import ConnectionProblem from "../components/ConnectionProblem";
 import Notification from "../components/Notification";
 
+import AccountContext from "../context/AccountContext.js";
 import ChatContext, { otherPane } from "../context/ChatContext.js";
 import UIContext from "../context/UIContext.js";
 
@@ -81,9 +82,11 @@ export default function MyPage() {
   const {
     streams,
     notices,
+    stops,
     sendMessage,
     editMessage,
     regenerate,
+    decideCommand,
     compact,
     undoCompact,
     retry,
@@ -91,8 +94,9 @@ export default function MyPage() {
     dismissNotice,
   } = useChat();
 
-  // Unfinished messages by chat id.
-  const draftsRef = useRef({});
+  // Unfinished messages by chat id, also after the screen was locked.
+  const { kept } = useContext(AccountContext);
+  const draftsRef = useRef(kept.drafts);
 
   // The projects in the sidebar.
   const tree = useProjectTree();
@@ -372,11 +376,15 @@ export default function MyPage() {
                 isBusy={chatId in streams}
                 isQueued={Object.keys(streams).indexOf(chatId) > 0}
                 notice={notices[chatId]}
+                stopping={stops[chatId]}
                 onSend={(message) => sendMessage(pane, message)}
                 onEdit={(messageId, message) =>
                   editMessage(pane, messageId, message)
                 }
                 onRegenerate={(messageId) => regenerate(pane, messageId)}
+                onDecide={(id, approve, always) =>
+                  decideCommand(chatId, id, approve, always)
+                }
                 onUndoCompact={(messageId) => undoCompact(chatId, messageId)}
                 onCommand={({ name, argument }) =>
                   name === "new"

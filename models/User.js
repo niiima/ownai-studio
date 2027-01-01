@@ -8,6 +8,11 @@ const UserSchema = new mongoose.Schema({
   // See lib/auth/passwords.js. Never sent to the browser.
   password: { type: String, required: true },
 
+  // The screen lock: a PIN, hashed like the password, and the minutes
+  // without use after which it is asked for. Both or neither.
+  pin: { type: String },
+  lockAfter: { type: Number },
+
   role: { type: String, enum: ["admin", "user"], default: "user" },
 
   // "pending" until an admin lets the person in.
@@ -16,6 +21,16 @@ const UserSchema = new mongoose.Schema({
     enum: ["pending", "active", "blocked"],
     default: "pending",
   },
+
+  // The roles that the person changed or added, see lib/roles/roles.js.
+  roles: [
+    {
+      _id: false,
+      key: { type: String, required: true },
+      name: { type: String, required: true },
+      text: { type: String, default: "" },
+    },
+  ],
 
   // Only on the account that set the app up. The index makes sure that
   // two people at once cannot both become the first admin.

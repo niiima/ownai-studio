@@ -14,6 +14,7 @@ import {
 
 import ThinkingBlock from "../ThinkingBlock";
 
+import CommandSteps from "./CommandSteps";
 import CopyButton from "./CopyButton";
 import FileList from "./FileList";
 import Markdown from "./Markdown";
@@ -162,6 +163,8 @@ function UserMessage({
 
 const CUT_OFF = {
   length: "Cut off: the answer reached the response length limit.",
+  stopped: "It ended before an answer was written.",
+  interrupted: "Interrupted: the app was stopped before the answer was complete.",
   error: "Not complete: the model server stopped before the end.",
 };
 
@@ -181,6 +184,7 @@ function AssistantMessage({
   isLast,
   disabled,
   onRegenerate,
+  onDecide,
 }) {
   return (
     <Message data-message-id={message._id}>
@@ -196,6 +200,8 @@ function AssistantMessage({
 
             <WebSteps steps={message.web} />
 
+            <CommandSteps steps={message.commands} onDecide={onDecide} />
+
             {message.content && (
               <Markdown
                 content={message.content}
@@ -209,12 +215,24 @@ function AssistantMessage({
           <p className="m-0 flex items-center gap-1.5 text-xs text-muted-foreground">
             <CircleAlertIcon className="size-3.5 shrink-0 text-destructive" />
             {CUT_OFF[message.cutOff]}
+
+            {isLast && message._id && message.cutOff === "interrupted" && (
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                disabled={disabled}
+                onClick={() => onRegenerate(message._id)}
+              >
+                Try again
+              </Button>
+            )}
           </p>
         )}
 
         {message._id && (
           <MessageFooter className="gap-0.5">
-            <CopyButton text={message.content || ""} />
+            {message.content && <CopyButton text={message.content} />}
 
             {isLast && (
               <Button

@@ -35,13 +35,14 @@ import {
 
 import useContextUse from "../hooks/useContextUse";
 
+import AccountContext from "../context/AccountContext";
 import ChatContext from "../context/ChatContext";
 import UIContext from "../context/UIContext";
 
 import Logo from "./Logo";
-import acts from "./Settings/acts";
 import ProjectIcon from "./Sidebar/ProjectIcon";
 import ChatMessage from "./chat/ChatMessage";
+import CommandBar from "./chat/CommandBar";
 import Composer from "./chat/Composer";
 import { LeftOutMark, SummaryMark } from "./chat/ContextMark";
 
@@ -68,9 +69,10 @@ function ChatHeader({
   onClose,
 }) {
   const { aside, setAside, setSettingsOpen } = useContext(UIContext);
+  const { roles } = useContext(AccountContext);
 
   // Nothing for the default one.
-  const actName = act && acts.find(({ value }) => value === act)?.label;
+  const actName = act && roles.find(({ key }) => key === act)?.name;
 
   const label = isMarkdownEnabled
     ? "Show plain text"
@@ -263,9 +265,11 @@ function Conversation({
   isBusy,
   isQueued,
   notice: problem,
+  stopping,
   onSend,
   onEdit,
   onRegenerate,
+  onDecide,
   onRetry,
   onUndoCompact,
   onCommand,
@@ -284,6 +288,13 @@ function Conversation({
     messages.at(-1)?.role === "assistant" && !messages.at(-1).summary;
 
   const addFilesRef = useRef(null);
+
+  // How often a project was added to the folder for commands or installed
+  // there, and the last one. See CommandBar.
+  const [folderChanges, setFolderChanges] = useState({ count: 0, dir: "" });
+  const handleFolderChange = (dir) =>
+    setFolderChanges(({ count }) => ({ count: count + 1, dir }));
+
   const [isDropTarget, setIsDropTarget] = useState(false);
 
   const hasFiles = (event) =>
@@ -291,6 +302,7 @@ function Conversation({
 
   const handleEdit = useStableCallback(onEdit);
   const handleRegenerate = useStableCallback(onRegenerate);
+  const handleDecide = useStableCallback(onDecide);
 
   const replaceFrom = answer?.replaceFrom;
 
@@ -310,6 +322,7 @@ function Conversation({
     answer &&
       (answer.content ||
         answer.web?.length ||
+        answer.commands?.length ||
         (answer.reasoning && showReasoning))
   );
 
@@ -326,6 +339,7 @@ function Conversation({
       content: answer.content,
       reasoning: answer.reasoning,
       web: answer.web,
+      commands: answer.commands,
     });
   }
 
@@ -359,7 +373,9 @@ function Conversation({
     >
       {isDropTarget && (
         <div className="pointer-events-none absolute inset-2 z-20 flex items-center justify-center rounded-xl border-2 border-dashed border-ring bg-background/80 text-sm font-medium">
-          Drop images, PDFs or text files here
+          {pane.runCommands
+            ? "Drop images, PDFs, text files or a ZIP of a project here"
+            : "Drop images, PDFs or text files here"}
         </div>
       )}
 
@@ -392,6 +408,7 @@ function Conversation({
                   disabled={isBusy}
                   onEdit={handleEdit}
                   onRegenerate={handleRegenerate}
+                  onDecide={handleDecide}
                 />
 
                 {message.summary && (
@@ -439,7 +456,7 @@ function Conversation({
 
             {isUnanswered && (
               <Notice
-                text="This message has no answer yet."
+                text="This message has no answer. It was stopped, or the app closed, before one was written."
                 onRetry={onRetry}
               />
             )}
@@ -449,12 +466,21 @@ function Conversation({
         <MessageScrollerButton />
       </div>
 
+      <CommandBar
+        pane={pane}
+        commands={answer?.commands}
+        changes={folderChanges}
+        onChanged={handleFolderChange}
+      />
+
       <Composer
         pane={pane}
         drafts={drafts}
         addFilesRef={addFilesRef}
+        onProjectAdded={handleFolderChange}
         autoFocus={isFocused}
         isAnswering={Boolean(answer)}
+        stopping={stopping}
         isBusy={isBusy}
         context={context}
         canCompact={canCompact}

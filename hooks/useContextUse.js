@@ -17,7 +17,7 @@ const addressOf = (model) =>
  *   checkAgain  forgets realSize
  */
 export default function useContextUse(pane) {
-  const { messages, webAccess } = pane;
+  const { messages, webAccess, runCommands } = pane;
   const model = pane.engine?.key;
 
   // Large, so the page does not wait for it.
@@ -63,9 +63,16 @@ export default function useContextUse(pane) {
 
   const use = useMemo(
     () =>
-      tools?.contextUse({ messages, system, maxContext, maxReply, webAccess }) ||
+      tools?.contextUse({
+        messages,
+        system,
+        maxContext,
+        maxReply,
+        webAccess,
+        runCommands,
+      }) ||
       null,
-    [tools, messages, system, maxContext, maxReply, webAccess],
+    [tools, messages, system, maxContext, maxReply, webAccess, runCommands],
   );
 
   const checkAgain = useCallback(async () => {

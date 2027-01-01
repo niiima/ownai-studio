@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 import ChatSession from "../../models/ChatSession";
 import { addMessage } from "../../lib/chat/addMessage";
+import { recoverDraft, saveDraft } from "../../lib/chat/draft";
 import { buildMessages } from "../../lib/chat/buildMessages";
 import { saveSummary } from "../../lib/chat/saveSummary";
 import { readFiles } from "../../lib/files/fileRules";
@@ -21,6 +22,11 @@ import { streamFitted } from "../../lib/llama/streamFitted";
 import { canSeeImages, loadVision } from "../../lib/llama/vision";
 import { streamWithWeb } from "../../lib/web/streamWithWeb";
 import { createWebTools } from "../../lib/web/webTools";
+import { readSession } from "../../lib/auth/sessions.js";
+import { endAlways, isAlwaysApproved } from "../../lib/commands/approvals.js";
+import { commandToolset } from "../../lib/commands/commandToolset";
+import { loadCommandSettings } from "../../lib/commands/settings";
+import { streamWithTools } from "../../lib/llama/streamWithTools";
 import { withUser } from "../../lib/auth/withUser.js";
 
 const MAX_FOCUS_LENGTH = 1000;
@@ -78,9 +84,59 @@ async function readCompactRequest({ model, messages, max_context, job }) {
   };
 }
 
+/*
+ * What the model can use while it answers: { stream, webTools, toolset },
+ * or { problem }. Not both: a web page could tell the model what to run,
+ * and a command could read what a search then sends away.
+ */
+async function readTools({ chatId, messages, web_access, run_commands }, user) {
+  if (run_commands !== true) {
+    endAlways(chatId);
+
+    return web_access === true
+      ? { stream: streamWithWeb, webTools: createWebTools({ messages }) }
+      : { stream: streamFitted };
+  }
+
+  if (web_access === true) {
+    return {
+      problem: "Web search and commands can't be on together. Turn one of them off.",
+    };
+  }
+
+  if (user.role !== "admin") {
+    return { problem: "Only an admin can let the model run commands." };
+  }
+
+  const { problem } = await loadCommandSettings();
+
+  return problem
+    ? { problem }
+    : {
+        stream: streamWithTools,
+        toolset: commandToolset({
+          chatId,
+          load: loadCommandSettings,
+          isAlways: (command) => isAlwaysApproved(command, readSession),
+        }),
+      };
+}
+
 // What generate() needs to ask the model server, or { problem }.
-async function readRequest(body) {
-  const { chatId, job, messages, max_context, web_access, ...rest } = body;
+async function readRequest(body, user) {
+  const {
+    chatId,
+    job,
+    messages,
+    max_context,
+    web_access,
+    run_commands,
+    ...rest
+  } = body;
+
+  const { problem, stream, ...tools } = await readTools(body, user);
+
+  if (problem) return { problem };
 
   const serverUrl = await serverOfModel(body.model);
 
@@ -97,9 +153,9 @@ async function readRequest(body) {
 
   return {
     serverUrl,
-    stream: web_access === true ? streamWithWeb : streamFitted,
+    stream,
     payload: {
-      webTools: web_access === true ? createWebTools({ messages }) : undefined,
+      ...tools,
       maxContext: await contextFor(
         serverUrl,
         body.model,
@@ -180,6 +236,15 @@ async function start(req, res) {
     });
   }
 
+  // The page does not show it yet, and its messages have changed.
+  if (await recoverDraft(chatId)) {
+    return res.status(409).json({
+      success: false,
+      error:
+        "An answer in this chat was interrupted. Reload the page to see it, then try again.",
+    });
+  }
+
   // Before the model server is asked anything, so that Stop finds it.
   const answer = reserveAnswer(chatId, job, String(req.user._id));
 
@@ -195,7 +260,7 @@ async function start(req, res) {
   try {
     request = await (job.type === "compact"
       ? readCompactRequest({ ...req.body, job })
-      : readRequest(req.body));
+      : readRequest(req.body, req.user));
   } catch (error) {
     release(answer);
     throw error;
@@ -225,6 +290,7 @@ async function start(req, res) {
   await generate(answer, {
     ...request,
     engine: model,
+    saveDraft: (draft) => saveDraft(chatId, draft),
     save: async (message) => {
       const { problem, ...saved } = await addMessage(chatId, message);
 

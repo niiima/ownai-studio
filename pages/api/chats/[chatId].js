@@ -1,6 +1,7 @@
 import { dbConnect } from "../../../config/db.js";
 import ChatSession from "../../../models/ChatSession.js";
 import mongoose from "mongoose";
+import { recoverDraft } from "../../../lib/chat/draft.js";
 import { projectExists } from "../../../lib/projects/projectExists.js";
 import { sendError } from "../../../lib/db/sendError.js";
 import { withUser } from "../../../lib/auth/withUser.js";
@@ -32,7 +33,13 @@ async function handler(req, res) {
     // ==========================================
 
     if (req.method === "GET") {
-      const chat = await ChatSession.findOne(own).lean();
+      let chat = await ChatSession.findOne(own).lean();
+
+      if (chat?.draft && (await recoverDraft(chatId))) {
+        chat = await ChatSession.findOne(own).lean();
+      }
+
+      if (chat) delete chat.draft;
 
       if (!chat) {
         return res.status(404).json({
@@ -139,7 +146,7 @@ async function handler(req, res) {
             returnDocument: "after",
             runValidators: true,
             // They can hold megabytes of images, and have not changed.
-            projection: { messages: 0 },
+            projection: { messages: 0, draft: 0 },
           }
         ).lean();
 

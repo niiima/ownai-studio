@@ -22,6 +22,11 @@ const STEPS = {
       and choose <strong>Start</strong>.
     </>,
   ],
+  docker: [
+    <>
+      Run <Code>docker compose up -d</Code> in the folder of the app.
+    </>,
+  ],
   darwin: [
     <>
       Run <Code>brew services start mongodb-community</Code> in a
@@ -61,6 +66,15 @@ function describe({ code, system, message }) {
     return {
       title: "The database can't be reached",
       text: "Your chats are stored in MongoDB on another computer. Check that it is running, your network, and MONGODB_URI in the .env file.",
+    };
+  }
+
+  if (system === "docker") {
+    return {
+      title: "The database can't be reached",
+      text: "It runs in Docker, next to the app, and may have stopped.",
+      steps: STEPS.docker,
+      hint: "If it stops again, check that the disk is not full. docker compose logs mongo shows the details.",
     };
   }
 

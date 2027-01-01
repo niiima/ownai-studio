@@ -11,6 +11,7 @@ import {
 import {
   ArrowUpIcon,
   GlobeIcon,
+  TerminalIcon,
   PaperclipIcon,
   SquareIcon,
 } from "lucide-react";
@@ -22,6 +23,7 @@ import useVision from "../../hooks/useVision";
 import { matchCommands, readCommand } from "../../lib/chat/commands";
 import { contextOf, roomForMessages } from "../../lib/chat/contextSize";
 import { MAX_FILES } from "../../lib/files/fileRules";
+import { importProject, isZipFile } from "../../lib/files/importProject";
 import { readFile } from "../../lib/files/readFile";
 import { canSeeImages } from "../../lib/llama/vision";
 import AccountContext from "../../context/AccountContext";
@@ -81,19 +83,23 @@ function fileProblem(files, pane, vision, engines, room) {
  *
  * pane: see usePane.
  * addFilesRef: gets a function that adds a list of files.
+ * onProjectAdded: after a ZIP was put into the folder for commands.
  * autoFocus: only in the chat in use, when two are open.
  * context: see useContextUse.
  * canCompact: there is something for /compact to summarize.
  * onCommand: runs { name, argument }, except for web search.
  * isAnswering: this chat is being answered.
- * isBusy: the same, or its message is still being saved.
+ * stopping: after Stop, until it has ended. { problem } when it failed.
+ * isBusy: the same as isAnswering, or its message is still being saved.
  */
 export default function Composer({
   pane,
   drafts,
   addFilesRef,
+  onProjectAdded,
   autoFocus,
   isAnswering,
+  stopping,
   isBusy,
   context,
   canCompact,
@@ -123,6 +129,7 @@ export default function Composer({
   const { scrollToEnd } = useMessageScroller();
 
   const { text, files } = draft;
+  const isStopping = Boolean(stopping && !stopping.problem);
 
   const vision = useVision(
     files.some((file) => file.kind === "image"),
@@ -147,7 +154,7 @@ export default function Composer({
   // The text for which Escape closed the menu.
   const [closedFor, setClosedFor] = useState(null);
 
-  const commands = text === closedFor ? [] : matchCommands(text);
+  const commands = text === closedFor ? [] : matchCommands(text, pane.canRunCommands);
   const active = commands[Math.min(activeIndex, commands.length - 1)];
 
   const runCommand = ({ name, argument = "" }) => {
@@ -166,6 +173,7 @@ export default function Composer({
     setErrors([]);
 
     if (name === "web") pane.changeWebAccess(!pane.webAccess);
+    else if (name === "run") pane.changeRunCommands(!pane.runCommands);
     else onCommand({ name, argument });
   };
 
@@ -196,8 +204,8 @@ export default function Composer({
   const { count } = context;
 
   const draftTokens = useMemo(
-    () => (readCommand(draftText) ? 0 : count(draftText)),
-    [draftText, count],
+    () => (readCommand(draftText, pane.canRunCommands) ? 0 : count(draftText)),
+    [draftText, count, pane.canRunCommands],
   );
 
   const draftSize =
@@ -227,6 +235,29 @@ export default function Composer({
     };
 
     setDraftState(drafts[chatId]);
+  };
+
+  const addFilesLabel = pane.runCommands
+    ? "Add images, PDFs, text files or a ZIP of a project"
+    : "Add images, PDFs or text files";
+
+  // A ZIP is not sent to the model. It goes to where commands run.
+  const addProject = async (id, file) => {
+    if (!pane.runCommands) {
+      throw new Error(
+        pane.canRunCommands
+          ? "A ZIP is added as a project for commands. Turn on commands with the terminal button first."
+          : `${file.name}: ZIP files can't be read. Unpack it and add the files you need.`
+      );
+    }
+
+    const { dir } = await importProject({ file });
+
+    updateDraft((previous) => ({
+      files: previous.files.filter((item) => item.id !== id),
+      text: `${previous.text}${previous.text.trim() ? "\n" : ""}The project is in the folder ${dir}. `,
+    }));
+    onProjectAdded(dir);
   };
 
   const addFiles = async (list) => {
@@ -260,6 +291,11 @@ export default function Composer({
     // One at a time: large photos take a lot of memory.
     for (const { id, source } of added) {
       try {
+        if (isZipFile(source)) {
+          await addProject(id, source);
+          continue;
+        }
+
         const file = await readFile(source);
 
         updateDraft((previous) => ({
@@ -281,6 +317,9 @@ export default function Composer({
     addFilesRef.current = addFiles;
   });
 
+  // One of them can ask for commands to be turned on.
+  useEffect(() => setErrors([]), [pane.runCommands]);
+
   const handlePaste = (event) => {
     // Copied text can come with a picture of it, as from Word.
     if (
@@ -295,7 +334,7 @@ export default function Composer({
   };
 
   const handleSend = async () => {
-    const command = readCommand(text);
+    const command = readCommand(text, pane.canRunCommands);
 
     if (command) {
       runCommand(command);
@@ -377,8 +416,8 @@ export default function Composer({
           <InputGroupButton
             size="icon-sm"
             className="-ml-1 rounded-full"
-            title="Add images, PDFs or text files"
-            aria-label="Add images, PDFs or text files"
+            title={addFilesLabel}
+            aria-label={addFilesLabel}
             onClick={() => fileInputRef.current.click()}
           >
             <PaperclipIcon />
@@ -398,6 +437,23 @@ export default function Composer({
           >
             <GlobeIcon />
           </InputGroupButton>
+
+          {pane.canRunCommands && (
+            <InputGroupButton
+              size="icon-sm"
+              className="rounded-full aria-pressed:bg-accent aria-pressed:text-[var(--app-accent-soft)]"
+              aria-pressed={pane.runCommands}
+              title={
+                pane.runCommands
+                  ? "The model can ask to run commands. Click to turn off"
+                  : "Let the model ask to run commands"
+              }
+              aria-label="Commands"
+              onClick={() => pane.changeRunCommands(!pane.runCommands)}
+            >
+              <TerminalIcon />
+            </InputGroupButton>
+          )}
 
           <ModelPicker
             engines={engines}
@@ -423,9 +479,10 @@ export default function Composer({
             <InputGroupButton
               variant="secondary"
               size="icon-sm"
-              className="shrink-0 rounded-full"
-              title="Stop"
-              aria-label="Stop"
+              className={`shrink-0 rounded-full ${isStopping ? "animate-pulse" : ""}`}
+              title={isStopping ? "Stopping…" : "Stop"}
+              aria-label={isStopping ? "Stopping…" : "Stop"}
+              disabled={isStopping}
               onClick={onStop}
             >
               <SquareIcon className="size-3.5 fill-current" />
@@ -454,6 +511,12 @@ export default function Composer({
         )}
 
         <div role="status" className="text-xs">
+          {stopping?.problem && (
+            <p className="m-0 px-3.5 pt-2 text-destructive wrap-anywhere">
+              {stopping.problem}
+            </p>
+          )}
+
           {errors.map((error, index) => (
             <p
               key={index}

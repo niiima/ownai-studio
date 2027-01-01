@@ -7,11 +7,14 @@ import { Button } from "@/components/ui/button";
 import AccountContext from "../context/AccountContext";
 
 import AccountSettings from "./Settings/AccountSettings";
+import CommandSettings from "./Settings/CommandSettings";
+import LockSettings from "./Settings/LockSettings";
 import ModelSettings from "./Settings/ModelSettings";
+import RoleSettings from "./Settings/RoleSettings";
 import UserSettings from "./Settings/UserSettings";
 
 /*
- * The account, and for admins the users, the default model server and the
+ * The account and the roles, and for admins the users, the default model server and the
  * models. onAdded: gets the engine of a new model. Mounted only while open.
  */
 export default function SettingsDialog({ onAdded, onClose }) {
@@ -32,11 +35,14 @@ export default function SettingsDialog({ onAdded, onClose }) {
             </Dialog.Title>
 
             <AccountSettings />
+            <LockSettings />
+            <RoleSettings />
 
             {isAdmin && (
               <>
                 <UserSettings />
                 <ModelSettings onAdded={onAdded} />
+                <CommandSettings />
               </>
             )}
 

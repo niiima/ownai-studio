@@ -1,0 +1,54 @@
+# The app and its own MongoDB: docker compose up -d
+# The model server runs outside Docker. See "Docker" in README.md.
+name: ownai-studio
+
+services:
+  app:
+    build:
+      context: .
+      args:
+        ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
+    image: ownai-studio
+    init: true
+    restart: "no"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports:
+      # 127.0.0.1: other devices on the network can't open it.
+      - "${APP_ADDRESS:-127.0.0.1}:${APP_PORT:-3000}:3000"
+    environment:
+      # The same address as in "ports". In a container all requests seem to
+      # come from Docker, and this tells the app that only this computer can
+      # send them. A false value would let others make the first account.
+      PUBLISHED_ON: ${APP_ADDRESS:-127.0.0.1}
+      MONGODB_URI: mongodb://mongo:27017/ownai
+      # Model servers and SearXNG on this computer are under this name here.
+      HOST_COMPUTER: host.docker.internal
+      LLAMA_CPP_URL: ${LLAMA_CPP_URL:-http://127.0.0.1:8080}
+      BRAVE_SEARCH_API_KEY: ${BRAVE_SEARCH_API_KEY:-}
+      SEARXNG_URL: ${SEARXNG_URL:-}
+    extra_hosts:
+      # Docker Desktop has this name already, Linux does not.
+      - "host.docker.internal:host-gateway"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  mongo:
+    image: mongo:8.0
+    restart: "no"
+    # No ports: only the app can reach it.
+    command: ["--wiredTigerCacheSizeGB", "0.5"]
+    volumes:
+      - chats:/data/db
+      - mongo-config:/data/configdb
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 1m
+      timeout: 10s
+      start_period: 1m
+      start_interval: 2s
+
+volumes:
+  chats:
+  mongo-config:

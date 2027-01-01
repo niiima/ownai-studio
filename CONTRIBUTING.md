@@ -22,7 +22,9 @@ Use a separate database while you develop, so that you cannot damage your real c
 MONGODB_URI=mongodb://127.0.0.1:27017/ownai_dev
 ```
 
-You do not need a large model. Any small GGUF model that llama.cpp can run will do, once it is listed in `model/model.js`. Leave your personal model entries out of the pull request.
+You do not need a large model. Any small GGUF model that llama.cpp can run will do. Add it in the app, under **Settings**, or list it in `model/model.js`. Leave your personal model entries out of the pull request.
+
+A new database has no accounts: open the app on the same computer and make the first one, which is the admin. To work on commands, also set up [Docker and a folder](README.md#run-commands) made for testing. The model can delete what is in it.
 
 ## Make a change
 
@@ -70,6 +72,9 @@ The screen, the API routes and the database have no automated tests, so try what
 - **Two chats:** open a second chat to the side, send in both, and close one while it answers.
 - **Saving:** reload the page and check that the chat and its settings are still there.
 - **Sidebar:** pin, rename, archive, move and delete a chat.
+- **Accounts:** sign in as a normal user and as an admin. Each must see only their own chats.
+- **Screen lock:** lock the app, and unlock it with the PIN and with the password.
+- **Commands:** approve one, deny one and stop one. Then add a project, install its packages and open the preview.
 - **Layout:** a narrow window, a resized sidebar, and a message in Persian or Arabic.
 
 Say in the pull request what you tried and what you could not.

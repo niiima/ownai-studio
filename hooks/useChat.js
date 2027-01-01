@@ -12,6 +12,7 @@ import { instructionsOf } from "../lib/chat/buildSystemPrompt";
 import { readCompletion } from "../lib/chat/readCompletion";
 import { putStep } from "../lib/web/webSteps";
 import { logError } from "../lib/logError";
+import { sendJson } from "../lib/sendJson";
 
 // Drawing every token separately is slow in long answers.
 const DRAW_INTERVAL = 50;
@@ -45,13 +46,17 @@ export default function useChat() {
    *   replaceFrom  message on screen that it replaces, with
    *                everything after it
    *   edited       { content, files }, not saved yet
-   *   reasoning, content, web
+   *   reasoning, content, web, commands
    *   isCompacting, part   for /compact, instead of an answer
    */
   const [streams, setStreams] = useState({});
 
   // Why there is no (complete) answer, by chat id: { text, job }
   const [notices, setNotices] = useState({});
+
+  // After Stop, by chat id, until the answer ends: { problem }, which is
+  // empty while the server is stopping it.
+  const [stops, setStops] = useState({});
 
   // For each entry in streams: { isStopped, controller }. The controller
   // ends the reading, not the answer.
@@ -86,10 +91,11 @@ export default function useChat() {
         ...(system
           ? [{ role: "system", content: system }]
           : []),
-        ...history.map(({ role, content, files, summary }) => ({
+        ...history.map(({ role, content, files, commands, summary }) => ({
           role,
           content,
           files,
+          commands,
           summary: summary && { content: summary.content },
         })),
       ],
@@ -119,6 +125,9 @@ export default function useChat() {
       // Lets the model search the web and read pages.
       web_access: source.webAccess,
 
+      // Lets the model ask to run commands.
+      run_commands: source.runCommands,
+
       stream: true,
 
       chat_template_kwargs: {
@@ -131,10 +140,17 @@ export default function useChat() {
   // READ AN ANSWER
   // ==========================================
 
-  const requestStop = (chatId) =>
-    fetch(answerOf(chatId), { method: "DELETE" }).catch((error) =>
-      logError("stop:", error)
-    );
+  const setStop = (chatId, state) =>
+    setStops((previous) => ({ ...previous, [chatId]: state }));
+
+  const requestStop = async (chatId) => {
+    try {
+      await sendJson(answerOf(chatId), "DELETE", undefined, "It was not stopped");
+    } catch (error) {
+      logError("stop:", error);
+      setStop(chatId, { problem: `${error.message} Try Stop again.` });
+    }
+  };
 
   // Shows an answer until it is done. Returns the last event.
   const follow = async (chatId, response, reader) => {
@@ -165,6 +181,7 @@ export default function useChat() {
           reasoning: event.reasoning,
           content: event.content,
           web: event.web,
+          commands: event.commands,
           isCompacting: type === "compact",
           part: event.part,
         };
@@ -187,8 +204,11 @@ export default function useChat() {
         stream = { ...stream, part: event.part };
 
         draw();
-      } else if (event.type === "web") {
-        stream = { ...stream, web: putStep(stream.web, event.step) };
+      } else if (event.step) {
+        stream = {
+          ...stream,
+          [event.type]: putStep(stream[event.type], event.step),
+        };
 
         draw();
       } else {
@@ -221,6 +241,7 @@ export default function useChat() {
       reasoning: "",
       content: "",
       web: [],
+      commands: [],
     });
 
     let notice;
@@ -287,6 +308,7 @@ export default function useChat() {
         readers.current.delete(chatId);
 
         setStreams(({ [chatId]: done, ...others }) => others);
+        setStops(({ [chatId]: done, ...others }) => others);
       }
     }
   };
@@ -454,9 +476,10 @@ export default function useChat() {
               messageId: messages.at(-1)._id,
               focus,
             },
-            messages: messages.map(({ role, content, files, summary }) => ({
+            messages: messages.map(({ role, content, files, commands, summary }) => ({
               role,
               content,
+              commands,
               // A summary only names the images.
               files: files?.map(({ kind, name, text }) => ({
                 kind,
@@ -522,6 +545,16 @@ export default function useChat() {
       files,
     });
 
+  // Throws when it was not decided. The stream shows what happens then.
+  // always: "answer" or "chat", to approve the next ones there too.
+  const decideCommand = (chatId, id, approve, always) =>
+    sendJson(
+      "/api/commands/decide",
+      "POST",
+      { chatId, id, approve, always },
+      "Your decision was not sent"
+    );
+
   // What there is of the answer is saved.
   const stop = (chatId) => {
     const reader = readers.current.get(chatId);
@@ -529,6 +562,7 @@ export default function useChat() {
     if (!reader) return;
 
     reader.isStopped = true;
+    setStop(chatId, {});
     requestStop(chatId);
   };
 
@@ -537,9 +571,11 @@ export default function useChat() {
   return {
     streams,
     notices,
+    stops,
     sendMessage,
     editMessage,
     regenerate,
+    decideCommand,
     compact,
     undoCompact,
     retry,

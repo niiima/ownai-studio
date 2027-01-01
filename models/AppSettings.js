@@ -10,6 +10,14 @@ const AppSettingsSchema = new mongoose.Schema({
   // Whether other computers may use the app. It also has to be started
   // for that, see "start:network" in package.json.
   networkAccess: { type: Boolean, default: false },
+
+  // Whether the model may ask to run commands, in which folder of this
+  // computer, and in which Docker image. Empty: DEFAULT_IMAGE.
+  commands: {
+    enabled: { type: Boolean, default: false },
+    folder: { type: String, default: "" },
+    image: { type: String, default: "" },
+  },
 });
 
 const AppSettings =
