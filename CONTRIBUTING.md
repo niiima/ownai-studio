@@ -53,6 +53,10 @@ Existing chats must keep working. Give a new field a default, handle chats that 
 
 Add a package only when it clearly saves work, and say why in the pull request. Lock files are not committed in this repository.
 
+### README
+
+`README.fa.md` is the Persian translation of `README.md`. Change both when you can, or say in the pull request that the Persian one still needs it.
+
 ## Check your change
 
 Run both of these. GitHub runs them too when you open a pull request.

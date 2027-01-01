@@ -1,5 +1,7 @@
 # OwnAI Studio
 
+**English** | [فارسی](README.fa.md)
+
 A self-hosted chat app for local language models. It runs on **Next.js** and **React**, stores chats in **MongoDB**, and gets its answers from a **llama.cpp** server.
 
 ![A local model builds a small habit tracker, asks before each command, and the app opens in the preview](docs/images/demo.gif)
@@ -397,6 +399,14 @@ Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](C
 
 Ideas that are not built yet: chat import from apps other than Claude.
 
-## License
+## Copyright & Attribution
 
-[MIT](LICENSE). The fonts in `public/fonts` have the SIL Open Font License, see `public/fonts/licenses`.
+OwnAI Studio is an independent open-source project developed and maintained by [Niv Net](https://nivnet.ir).
+
+Copyright © 2023-2027 Niv Net.
+
+Licensed under the [MIT License](LICENSE).
+
+You are welcome to use, modify, and distribute this software under the terms of the license. Please retain the original copyright notice and license in all copies or substantial portions of the software.
+
+The fonts in `public/fonts` have the SIL Open Font License, see `public/fonts/licenses`.

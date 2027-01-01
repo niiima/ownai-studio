@@ -19,7 +19,7 @@
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"tests/**/*.test.js\""
   },
   "keywords": [],
-  "author": "",
+  "author": "Niv Net (https://nivnet.ir)",
   "license": "MIT",
   "dependencies": {
     "@tailwindcss/postcss": "^4.3.5",
