@@ -139,10 +139,11 @@ const MessageSchema = new mongoose.Schema(
     },
 
     // Why an answer is not complete: "length", "error",
-    // "stopped" when there is only what was run, or null.
+    // "stopped" when there is only what was run, "interrupted" when the
+    // app was stopped, or null.
     cutOff: {
       type: String,
-      enum: ["length", "error", "stopped", null],
+      enum: ["length", "error", "stopped", "interrupted", null],
       default: null,
     },
 
@@ -318,6 +319,12 @@ const ChatSessionSchema = new mongoose.Schema({
   messages: {
     type: [MessageSchema],
     default: [],
+  },
+
+  // The answer that is being written, see lib/chat/draft.js. Never sent
+  // to the browser.
+  draft: {
+    type: mongoose.Schema.Types.Mixed,
   },
 
   // null: started in this app.

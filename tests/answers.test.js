@@ -5,6 +5,7 @@ import { mock, test } from "node:test";
 import {
   findAnswer,
   generate,
+  interruptedMessage,
   reserveAnswer,
   stopAnswer,
   watchAnswer,
@@ -231,4 +232,101 @@ test("a chat has one answer at a time, and a late watcher sees all", () => {
 
   assert.equal(events[0].type, "start");
   assert.equal(events[0].content, "so far");
+});
+
+test("the draft has every step, no approval, and is gone at the end", async () => {
+  const answer = reserveAnswer("draft", { type: "answer" });
+  const drafts = [];
+  const order = [];
+  const step = { id: 1, command: "ls", status: "waiting", approvalId: "a" };
+
+  await generate(answer, {
+    engine: "model",
+    stream: async function* () {
+      yield text;
+      yield { type: "commands", step };
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      throw new Error("gone");
+    },
+    saveDraft: async (draft) => {
+      drafts.push(draft);
+      order.push("draft");
+    },
+    save: async (message) => (order.push("save"), { message, chat: {} }),
+  });
+
+  assert.equal(drafts[0].content, "Hi");
+  assert.deepEqual(drafts[0].commands, [
+    { id: 1, command: "ls", status: "waiting" },
+  ]);
+  // Saving the message removes it.
+  assert.equal(order.at(-1), "save");
+
+  const nothing = reserveAnswer("draft", { type: "answer" });
+  await generate(nothing, {
+    stream: async function* () {
+      yield { type: "commands", step };
+      throw new Error("gone");
+    },
+    saveDraft: async (draft) => drafts.push(draft),
+    save: async () => assert.fail("nothing to save"),
+  });
+
+  assert.equal(drafts.at(-1), null);
+});
+
+test("a draft that can't be written does not end the answer", async () => {
+  const answer = reserveAnswer("full", { type: "answer" });
+  const saved = [];
+
+  await generate(answer, {
+    stream: async function* () {
+      yield { type: "web", step: { id: 1, kind: "search", status: "done" } };
+      yield* whole("stop")();
+    },
+    saveDraft: async () => {
+      throw new Error("too large");
+    },
+    save: async (message) => (saved.push(message), { message, chat: {} }),
+  });
+
+  assert.equal(saved[0].content, "Hi");
+});
+
+test("what is kept when the app was stopped in the middle", () => {
+  const draft = {
+    job: { type: "answer" },
+    engine: "model",
+    reasoning: "hm",
+    content: "so far",
+    web: [],
+    commands: [],
+  };
+
+  const kept = interruptedMessage(draft);
+
+  assert.equal(kept.content, "so far");
+  assert.equal(kept.cutOff, "interrupted");
+
+  assert.equal(interruptedMessage({ ...draft, content: "" }), null);
+
+  // It must not replace a complete answer, unless commands ran.
+  const again = { ...draft, job: { type: "regenerate", messageId: "old" } };
+
+  assert.equal(interruptedMessage(again), null);
+
+  const ran = interruptedMessage({
+    ...again,
+    commands: [
+      { command: "a", status: "done" },
+      { command: "b", status: "running" },
+      { command: "c", status: "waiting" },
+    ],
+  });
+
+  assert.equal(ran.replaceFrom, "old");
+  assert.deepEqual(
+    ran.commands.map(({ status }) => status),
+    ["done", "stopped", "failed"]
+  );
 });

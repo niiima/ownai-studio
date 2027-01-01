@@ -164,6 +164,7 @@ function UserMessage({
 const CUT_OFF = {
   length: "Cut off: the answer reached the response length limit.",
   stopped: "It ended before an answer was written.",
+  interrupted: "Interrupted: the app was stopped before the answer was complete.",
   error: "Not complete: the model server stopped before the end.",
 };
 
@@ -214,6 +215,18 @@ function AssistantMessage({
           <p className="m-0 flex items-center gap-1.5 text-xs text-muted-foreground">
             <CircleAlertIcon className="size-3.5 shrink-0 text-destructive" />
             {CUT_OFF[message.cutOff]}
+
+            {isLast && message._id && message.cutOff === "interrupted" && (
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                disabled={disabled}
+                onClick={() => onRegenerate(message._id)}
+              >
+                Try again
+              </Button>
+            )}
           </p>
         )}
 

@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 import ChatSession from "../../models/ChatSession";
 import { addMessage } from "../../lib/chat/addMessage";
+import { recoverDraft, saveDraft } from "../../lib/chat/draft";
 import { buildMessages } from "../../lib/chat/buildMessages";
 import { saveSummary } from "../../lib/chat/saveSummary";
 import { readFiles } from "../../lib/files/fileRules";
@@ -235,6 +236,15 @@ async function start(req, res) {
     });
   }
 
+  // The page does not show it yet, and its messages have changed.
+  if (await recoverDraft(chatId)) {
+    return res.status(409).json({
+      success: false,
+      error:
+        "An answer in this chat was interrupted. Reload the page to see it, then try again.",
+    });
+  }
+
   // Before the model server is asked anything, so that Stop finds it.
   const answer = reserveAnswer(chatId, job, String(req.user._id));
 
@@ -280,6 +290,7 @@ async function start(req, res) {
   await generate(answer, {
     ...request,
     engine: model,
+    saveDraft: (draft) => saveDraft(chatId, draft),
     save: async (message) => {
       const { problem, ...saved } = await addMessage(chatId, message);
 

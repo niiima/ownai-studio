@@ -3,6 +3,7 @@ import ChatSession from "../../../../../models/ChatSession.js";
 import mongoose from "mongoose";
 import { sendError } from "../../../../../lib/db/sendError.js";
 import { addMessage } from "../../../../../lib/chat/addMessage.js";
+import { recoverDraft } from "../../../../../lib/chat/draft.js";
 import { readFiles } from "../../../../../lib/files/fileRules.js";
 import { withUser } from "../../../../../lib/auth/withUser.js";
 
@@ -31,10 +32,14 @@ async function handler(req, res) {
       });
     }
 
-    const chat = await ChatSession.findOne({
-      _id: chatId,
-      owner: req.user._id,
-    });
+    const own = { _id: chatId, owner: req.user._id };
+
+    let chat = await ChatSession.findOne(own);
+
+    // Before a new message, or it would come first and remove the draft.
+    if (chat?.draft && (await recoverDraft(chatId))) {
+      chat = await ChatSession.findOne(own);
+    }
 
     if (!chat) {
       return res.status(404).json({

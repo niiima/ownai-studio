@@ -205,7 +205,7 @@ The answer is a stream with one JSON object per line:
 {"type":"done","notice":null}
 ```
 
-The server saves the answer, so it is not lost when the page is reloaded or closed. `GET` with `?chatId=` follows an answer that is being written, and `DELETE` stops it.
+The server saves the answer, so it is not lost when the page is reloaded or closed. When the app itself is stopped, what was written so far is kept and marked as interrupted. `GET` with `?chatId=` follows an answer that is being written, and `DELETE` stops it.
 
 ## Files
 

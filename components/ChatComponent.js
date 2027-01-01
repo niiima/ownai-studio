@@ -447,7 +447,7 @@ function Conversation({
 
             {isUnanswered && (
               <Notice
-                text="This message has no answer yet."
+                text="This message has no answer. It was stopped, or the app closed, before one was written."
                 onRetry={onRetry}
               />
             )}
