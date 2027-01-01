@@ -91,7 +91,11 @@ async function readCompactRequest({ model, messages, max_context, job }) {
  * or { problem }. Not both: a web page could tell the model what to run,
  * and a command could read what a search then sends away.
  */
-async function readTools({ chatId, messages, web_access, run_commands }, user) {
+async function readTools(
+  { chatId, messages, web_access, run_commands },
+  user,
+  seesImages,
+) {
   if (run_commands !== true) {
     endAlways(chatId);
 
@@ -119,6 +123,7 @@ async function readTools({ chatId, messages, web_access, run_commands }, user) {
         toolset: commandToolset({
           chatId,
           load: loadCommandSettings,
+          seesImages,
           isAlways: (command) => isAlwaysApproved(command, readSession),
         }),
       };
@@ -136,15 +141,16 @@ async function readRequest(body, user) {
     ...rest
   } = body;
 
-  const { problem, stream, ...tools } = await readTools(body, user);
-
-  if (problem) return { problem };
-
   const serverUrl = await serverOfModel(body.model);
 
-  const seesImages = messages.some(hasImages)
+  // Commands can make pictures.
+  const seesImages = messages.some(hasImages) || run_commands === true
     ? canSeeImages(await loadVision(serverUrl), body.model) !== false
     : true;
+
+  const { problem, stream, ...tools } = await readTools(body, user, seesImages);
+
+  if (problem) return { problem };
 
   // Older images are only mentioned to a model that cannot see them.
   if (!seesImages && hasImages(messages.at(-1))) {

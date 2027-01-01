@@ -78,7 +78,7 @@ The screen, the API routes and the database have no automated tests, so try what
 - **Sidebar:** pin, rename, archive, move and delete a chat.
 - **Accounts:** sign in as a normal user and as an admin. Each must see only their own chats.
 - **Screen lock:** lock the app, and unlock it with the PIN and with the password.
-- **Commands:** approve one, deny one and stop one. Then add a project, install its packages and open the preview.
+- **Commands:** approve one, deny one and stop one. Have it show a picture, and look at a website that it made. Then add a project, install its packages and open the preview.
 - **Layout:** a narrow window, a resized sidebar, and a message in Persian or Arabic.
 
 Say in the pull request what you tried and what you could not.

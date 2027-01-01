@@ -20,6 +20,7 @@ A self-hosted chat app for local language models. It runs on **Next.js** and **R
 - The model can search the web and read pages while it answers. The globe in the message box turns this on for a chat. See [Web search](#web-search).
 - The model can run commands in one folder that you choose. Each one waits until you approve it. You can also approve them all, for an answer or a chat. See [Run commands](#run-commands).
 - Open the website or Node.js app that it made with one click. See [Preview](#preview).
+- See the charts and drawings that it makes there in the chat, and let it look at its own website to correct the design. See [Pictures](#pictures-from-commands).
 - Add a project from a ZIP or from GitHub, install its packages in a container, and open it. See [Projects from a ZIP or GitHub](#projects-from-a-zip-or-github).
 - Markdown with tables, highlighted code and copy buttons, or plain text.
 - The model's reasoning, when it sends any, can be shown or hidden.
@@ -327,6 +328,17 @@ The preview runs in a container like the commands, without internet, and can't c
 A project that needs the internet, a database or another server does not work in the preview, and neither does one that saves files in its own folder, such as uploads or an SQLite database. Next.js works after **Install packages** has built it.
 
 The page itself runs in your browser, where it can reach the internet. Don't type passwords into it.
+
+### Pictures from commands
+
+With commands on, the model can also:
+
+- **Show a picture** from the folder below its answer, such as a chart that a script made. PNG, JPEG, SVG, WebP, GIF and BMP files of up to 20 MB work. This needs no approval: it only reads a file in the folder that you chose, and runs nothing.
+- **Look at the website or app it made**, as on a computer or a phone, and correct what is wrong. Only models that can see images are offered this. It starts the app like **Preview** does, so you approve it like a command, and **Always approve** counts for it too. Your own preview goes on.
+
+For screenshots, and for pictures other than small PNG and JPEG files, the app uses the installed Chrome or Edge, hidden, as for [web search](docs/web-search.md). This browser reaches only the preview, not the internet or your network, so a page that loads fonts or scripts from other sites looks different in the screenshot.
+
+An answer keeps its last 10 pictures. They are saved with the chat.
 
 ## Backup and restore
 

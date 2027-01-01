@@ -3,6 +3,8 @@ import { useState } from "react";
 import {
   ChevronDownIcon,
   ChevronRightIcon,
+  ImageIcon,
+  MonitorIcon,
   ShieldQuestionIcon,
   TerminalIcon,
 } from "lucide-react";
@@ -19,19 +21,48 @@ const CODE =
 
 const firstLine = (command) => showHidden(command).trim().split("\n")[0];
 
-function describe({ status, exitCode }) {
-  if (status === "running") return "Running…";
+const LOOK = "look_at_preview";
+
+const ICONS = { show_picture: ImageIcon, [LOOK]: MonitorIcon };
+
+// A command, or the page or picture of a step that is not one.
+function titleOf({ tool, command, dir, isPhone }) {
+  const line = firstLine(command);
+
+  return tool === LOOK
+    ? `${[dir, line].filter(Boolean).join(" ")}${isPhone ? " (phone)" : ""}`
+    : line;
+}
+
+function describe({ tool, status, exitCode }) {
   if (status === "denied") return "Denied";
+
+  if (tool === LOOK || tool === "show_picture") {
+    if (status === "running") return "Looking…";
+    if (status === "failed") return "Did not work";
+  }
+
+  if (status === "running") return "Running…";
   if (status === "failed") return "Did not run";
   if (status === "stopped") return "Stopped";
 
   return exitCode ? `Exit code ${exitCode}` : "Done";
 }
 
+function Folder({ children }) {
+  return (
+    <bdi dir="ltr" className="font-mono">
+      {children}
+    </bdi>
+  );
+}
+
 // What waits for the admin. The whole command is always in view.
 function Approval({ step, onDecide }) {
   const [isSent, setIsSent] = useState(false);
   const [problem, setProblem] = useState(null);
+
+  const isLook = step.tool === LOOK;
 
   const decide = async (approve, always) => {
     setIsSent(true);
@@ -48,12 +79,16 @@ function Approval({ step, onDecide }) {
   return (
     <div
       role="group"
-      aria-label="A command waits for your approval"
+      aria-label={
+        isLook
+          ? "A look at the preview waits for your approval"
+          : "A command waits for your approval"
+      }
       className="mb-2.5 flex flex-col gap-2 rounded-lg border border-ring/60 bg-muted/40 p-3 text-[13px]"
     >
       <p className="m-0 flex items-center gap-2 font-semibold">
         <ShieldQuestionIcon className="size-4 shrink-0" />
-        Run this command?
+        {isLook ? "Open a preview and look at it?" : "Run this command?"}
       </p>
 
       {step.reason && (
@@ -63,15 +98,23 @@ function Approval({ step, onDecide }) {
       )}
 
       <pre dir="ltr" className={`${CODE} text-foreground`}>
-        {showHidden(step.command)}
+        {isLook ? showHidden(titleOf(step)) : showHidden(step.command)}
       </pre>
 
       <p className="m-0 text-xs wrap-anywhere text-muted-foreground">
-        It can read, change and delete everything in{" "}
-        <bdi dir="ltr" className="font-mono">
-          {step.folder}
-        </bdi>
-        , and has no internet.
+        {isLook ? (
+          <>
+            It starts {step.app ? <Folder>{showHidden(step.app)}</Folder> : "the pages"} in{" "}
+            <Folder>{step.folder}</Folder> for a moment, and gives the model a
+            screenshot. It can read everything there but change nothing, and has
+            no internet.
+          </>
+        ) : (
+          <>
+            It can read, change and delete everything in{" "}
+            <Folder>{step.folder}</Folder>, and has no internet.
+          </>
+        )}
       </p>
 
       {problem && (
@@ -133,6 +176,8 @@ function Command({ step }) {
 
   const isRunning = step.status === "running";
   const isBad = ["failed", "stopped"].includes(step.status) || step.exitCode > 0;
+  const isCommand = !ICONS[step.tool];
+  const Icon = ICONS[step.tool] ?? TerminalIcon;
   const Chevron = isOpen ? ChevronDownIcon : ChevronRightIcon;
 
   return (
@@ -144,10 +189,10 @@ function Command({ step }) {
         onClick={() => setIsOpen(!isOpen)}
       >
         <Chevron className="size-[15px] shrink-0" />
-        <TerminalIcon className="size-3.5 shrink-0" />
+        <Icon className="size-3.5 shrink-0" />
 
         <span dir="ltr" className="min-w-0 flex-1 truncate font-mono text-xs">
-          {firstLine(step.command)}
+          {titleOf(step)}
         </span>
 
         <span
@@ -166,9 +211,11 @@ function Command({ step }) {
             </p>
           )}
 
-          <pre dir="ltr" className={`${CODE} text-foreground/90`}>
-            {showHidden(step.command)}
-          </pre>
+          {isCommand && (
+            <pre dir="ltr" className={`${CODE} text-foreground/90`}>
+              {showHidden(step.command)}
+            </pre>
+          )}
 
           {step.isAuto && <p className="m-0">Approved automatically.</p>}
 
@@ -176,7 +223,7 @@ function Command({ step }) {
             <p className="m-0 wrap-anywhere text-destructive">{step.problem}</p>
           )}
 
-          {step.status === "stopped" && (
+          {step.status === "stopped" && isCommand && (
             <p className="m-0">
               It was stopped while it ran. It may have changed files.
             </p>
@@ -187,7 +234,11 @@ function Command({ step }) {
               {step.output}
             </pre>
           ) : (
-            step.status === "done" && <p className="m-0">No output</p>
+            step.status === "done" && (
+              <p className="m-0">
+                {isCommand ? "No output" : "The picture is below the answer."}
+              </p>
+            )
           )}
         </div>
       )}
