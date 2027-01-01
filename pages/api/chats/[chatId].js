@@ -3,9 +3,11 @@ import ChatSession from "../../../models/ChatSession.js";
 import mongoose from "mongoose";
 import { projectExists } from "../../../lib/projects/projectExists.js";
 import { sendError } from "../../../lib/db/sendError.js";
+import { withUser } from "../../../lib/auth/withUser.js";
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   const { chatId } = req.query;
+  const own = { _id: chatId, owner: req.user._id };
 
   if (!chatId) {
     return res.status(400).json({
@@ -30,7 +32,7 @@ export default async function handler(req, res) {
     // ==========================================
 
     if (req.method === "GET") {
-      const chat = await ChatSession.findById(chatId).lean();
+      const chat = await ChatSession.findOne(own).lean();
 
       if (!chat) {
         return res.status(404).json({
@@ -89,7 +91,7 @@ export default async function handler(req, res) {
       if (body.projectId !== undefined) {
         if (
           body.projectId !== null &&
-          !(await projectExists(body.projectId))
+          !(await projectExists(body.projectId, req.user._id))
         ) {
           return res.status(400).json({
             success: false,
@@ -128,8 +130,8 @@ export default async function handler(req, res) {
       }
 
       const chat =
-        await ChatSession.findByIdAndUpdate(
-          chatId,
+        await ChatSession.findOneAndUpdate(
+          own,
           {
             $set: update,
           },
@@ -161,7 +163,7 @@ export default async function handler(req, res) {
 
     if (req.method === "DELETE") {
       const deleted =
-        await ChatSession.findByIdAndDelete(chatId);
+        await ChatSession.findOneAndDelete(own);
 
       if (!deleted) {
         return res.status(404).json({
@@ -188,3 +190,5 @@ export default async function handler(req, res) {
     );
   }
 }
+
+export default withUser(handler);

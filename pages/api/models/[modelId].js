@@ -3,8 +3,9 @@ import mongoose from "mongoose";
 import { dbConnect } from "../../../config/db.js";
 import LlamaModel from "../../../models/LlamaModel.js";
 import { sendError } from "../../../lib/db/sendError.js";
+import { withUser } from "../../../lib/auth/withUser.js";
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (req.method !== "DELETE") {
     return res.status(405).json({
       success: false,
@@ -31,3 +32,5 @@ export default async function handler(req, res) {
     );
   }
 }
+
+export default withUser(handler, { adminOnly: true });

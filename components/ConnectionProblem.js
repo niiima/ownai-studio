@@ -43,6 +43,13 @@ function describe({ code, system, message }) {
     };
   }
 
+  if (code === "local_only") {
+    return {
+      title: "This app is not open to other computers",
+      text: "An admin can allow it under Settings, Users, on the computer that runs the app.",
+    };
+  }
+
   if (code !== "database_unavailable") {
     return {
       title: "Your chats could not be loaded",

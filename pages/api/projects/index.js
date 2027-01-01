@@ -7,13 +7,14 @@ import {
 } from "../../../lib/projects/projectOptions.js";
 import { readProject } from "../../../lib/projects/readProject.js";
 import { sendError } from "../../../lib/db/sendError.js";
+import { withUser } from "../../../lib/auth/withUser.js";
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   try {
     await dbConnect();
 
     if (req.method === "GET") {
-      const projects = await Project.find({})
+      const projects = await Project.find({ owner: req.user._id })
         .sort({ createdAt: 1 })
         .lean();
 
@@ -42,6 +43,7 @@ export default async function handler(req, res) {
         color: PROJECT_ICONS[icon],
         ...fields,
         icon,
+        owner: req.user._id,
       });
 
       return res.status(201).json({
@@ -63,3 +65,5 @@ export default async function handler(req, res) {
     );
   }
 }
+
+export default withUser(handler);

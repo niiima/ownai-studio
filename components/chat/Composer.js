@@ -24,6 +24,7 @@ import { contextOf, roomForMessages } from "../../lib/chat/contextSize";
 import { MAX_FILES } from "../../lib/files/fileRules";
 import { readFile } from "../../lib/files/readFile";
 import { canSeeImages } from "../../lib/llama/vision";
+import AccountContext from "../../context/AccountContext";
 import ChatContext from "../../context/ChatContext";
 
 import SettingsDialog from "../SettingsDialog";
@@ -110,6 +111,7 @@ export default function Composer({
     return { text, files: files.filter((file) => !file.isReading) };
   });
 
+  const { isAdmin } = useContext(AccountContext);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   // Why files were not added.
@@ -401,7 +403,8 @@ export default function Composer({
             engines={engines}
             value={pane.engine.key}
             onPick={pane.changeEngine}
-            onSettings={() => setIsSettingsOpen(true)}
+            // Only an admin adds models.
+            onSettings={isAdmin ? () => setIsSettingsOpen(true) : null}
           />
 
           <div className="ml-auto" />

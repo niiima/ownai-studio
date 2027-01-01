@@ -3,8 +3,9 @@ import LlamaModel from "../../../models/LlamaModel.js";
 import { engines } from "../../../model/model.js";
 import { sendError } from "../../../lib/db/sendError.js";
 import { readModel } from "../../../lib/llama/server.js";
+import { withUser } from "../../../lib/auth/withUser.js";
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   try {
     await dbConnect();
 
@@ -42,3 +43,5 @@ export default async function handler(req, res) {
     return sendError(res, "/api/models", error, "The model was not saved");
   }
 }
+
+export default withUser(handler, { adminOnly: ["POST"] });

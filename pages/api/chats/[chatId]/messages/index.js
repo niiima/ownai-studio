@@ -4,13 +4,14 @@ import mongoose from "mongoose";
 import { sendError } from "../../../../../lib/db/sendError.js";
 import { addMessage } from "../../../../../lib/chat/addMessage.js";
 import { readFiles } from "../../../../../lib/files/fileRules.js";
+import { withUser } from "../../../../../lib/auth/withUser.js";
 
 export const config = {
   // Images are sent as text inside the JSON.
   api: { bodyParser: { sizeLimit: "30mb" } },
 };
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   try {
     await dbConnect();
 
@@ -30,7 +31,10 @@ export default async function handler(req, res) {
       });
     }
 
-    const chat = await ChatSession.findById(chatId);
+    const chat = await ChatSession.findOne({
+      _id: chatId,
+      owner: req.user._id,
+    });
 
     if (!chat) {
       return res.status(404).json({
@@ -158,3 +162,5 @@ export default async function handler(req, res) {
     );
   }
 }
+
+export default withUser(handler);

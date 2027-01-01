@@ -2,6 +2,7 @@ import React from "react";
 import "../styles/fonts.css";
 import "../styles/tailwind.css";
 import "../styles/leva.css";
+import AccountGate from "../components/account/AccountGate";
 import { ChatProvider } from "../context/ChatContext";
 import { UIContextProvider } from "../context/UIContext";
 import { ThemeProvider } from "styled-components";
@@ -15,9 +16,11 @@ export default function MyApp({ Component, pageProps }) {
       <ThemeProvider theme={theme}>
         <GlobalStyles />
         <UIContextProvider>
-          <ChatProvider>
-            <Component {...pageProps} />
-          </ChatProvider>
+          <AccountGate>
+            <ChatProvider>
+              <Component {...pageProps} />
+            </ChatProvider>
+          </AccountGate>
         </UIContextProvider>
       </ThemeProvider>
     </React.StrictMode>

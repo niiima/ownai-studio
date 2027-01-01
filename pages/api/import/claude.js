@@ -1,13 +1,14 @@
 import { dbConnect } from "../../../config/db.js";
 import { importChats, isImport } from "../../../lib/claude/importChats.js";
 import { sendError } from "../../../lib/db/sendError.js";
+import { withUser } from "../../../lib/auth/withUser.js";
 
 export const config = {
   api: { bodyParser: { sizeLimit: "50mb" } },
 };
 
 // Adds some chats of a Claude export, as lib/claude/readExport.js reads it.
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({
       success: false,
@@ -35,7 +36,7 @@ export default async function handler(req, res) {
 
     return res
       .status(200)
-      .json({ success: true, ...(await importChats(req.body)) });
+      .json({ success: true, ...(await importChats(req.body, req.user._id)) });
   } catch (error) {
     return sendError(
       res,
@@ -45,3 +46,5 @@ export default async function handler(req, res) {
     );
   }
 }
+
+export default withUser(handler);

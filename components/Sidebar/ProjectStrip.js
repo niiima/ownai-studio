@@ -10,6 +10,7 @@ import {
   SquarePenIcon,
 } from "lucide-react";
 
+import AccountContext from "../../context/AccountContext";
 import UIContext from "../../context/UIContext";
 
 import { PROJECT_COLORS } from "../../lib/projects/projectOptions";
@@ -53,6 +54,8 @@ export default function ProjectStrip({
 }) {
   const { aside, setAside, settingsOpen, setSettingsOpen } =
     useContext(UIContext);
+
+  const { waiting } = useContext(AccountContext);
 
   const isSlim = aside === "slim";
 
@@ -141,8 +144,22 @@ export default function ProjectStrip({
           </StripButton>
         )}
 
-        <StripButton label="Settings" onClick={onSettings}>
+        <StripButton
+          label={
+            waiting
+              ? `Settings, ${waiting} waiting for approval`
+              : "Settings"
+          }
+          className="relative"
+          onClick={onSettings}
+        >
           <SettingsIcon />
+          {waiting > 0 && (
+            <span
+              aria-hidden="true"
+              className="absolute top-1.5 right-1.5 size-2 rounded-full bg-[var(--app-accent-soft)]"
+            />
+          )}
         </StripButton>
 
         <StripButton

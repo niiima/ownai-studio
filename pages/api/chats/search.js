@@ -5,11 +5,12 @@ import {
   searchPattern,
 } from "../../../lib/chat/searchPattern.js";
 import { sendError } from "../../../lib/db/sendError.js";
+import { withUser } from "../../../lib/auth/withUser.js";
 
 const MAX_LENGTH = 200;
 
 // The chats with a message that contains ?q=, and where it is.
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (req.method !== "GET") {
     return res.status(405).json({
       success: false,
@@ -32,7 +33,12 @@ export default async function handler(req, res) {
     await dbConnect();
 
     const found = await ChatSession.aggregate([
-      { $match: { "messages.content": { $regex: pattern, $options: "i" } } },
+      {
+        $match: {
+          owner: req.user._id,
+          "messages.content": { $regex: pattern, $options: "i" },
+        },
+      },
       {
         $project: {
           hits: {
@@ -75,3 +81,5 @@ export default async function handler(req, res) {
     );
   }
 }
+
+export default withUser(handler);

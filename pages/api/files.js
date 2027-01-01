@@ -1,5 +1,6 @@
 import { extractText } from "../../lib/files/extractText.js";
 import { MAX_FILE_SIZE } from "../../lib/files/fileRules.js";
+import { withUser } from "../../lib/auth/withUser.js";
 
 export const config = {
   // The body is the file itself.
@@ -22,7 +23,7 @@ async function readBody(req) {
 }
 
 // The text in a PDF or a text file. Nothing is saved.
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({
       success: false,
@@ -56,3 +57,5 @@ export default async function handler(req, res) {
     });
   }
 }
+
+export default withUser(handler);

@@ -6,6 +6,7 @@ import {
 } from "../../lib/backup/backupDatabase.js";
 import { backupFileName } from "../../lib/backup/backupFile.js";
 import { sendError } from "../../lib/db/sendError.js";
+import { withUser } from "../../lib/auth/withUser.js";
 
 export const config = {
   api: {
@@ -14,13 +15,13 @@ export const config = {
   },
 };
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   try {
     await dbConnect();
 
-    // Everything in one file.
+    // Everything of this user in one file.
     if (req.method === "GET") {
-      const backup = await createBackup();
+      const backup = await createBackup(req.user);
 
       res.setHeader("Content-Type", "application/json; charset=utf-8");
       res.setHeader("Cache-Control", "no-store");
@@ -42,7 +43,7 @@ export default async function handler(req, res) {
         });
       }
 
-      const { problem, ...result } = await restoreBackup(req.body);
+      const { problem, ...result } = await restoreBackup(req.body, req.user);
 
       if (problem) {
         return res.status(400).json({
@@ -69,3 +70,5 @@ export default async function handler(req, res) {
     );
   }
 }
+
+export default withUser(handler);

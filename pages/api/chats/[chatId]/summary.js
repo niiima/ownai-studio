@@ -1,10 +1,12 @@
 import mongoose from "mongoose";
 
+import ChatSession from "../../../../models/ChatSession";
 import { saveSummary } from "../../../../lib/chat/saveSummary";
 import { sendError } from "../../../../lib/db/sendError";
+import { withUser } from "../../../../lib/auth/withUser.js";
 
 // DELETE ?messageId=  undoes /compact: the model reads the messages again
-export default async function handler(req, res) {
+async function handler(req, res) {
   const { chatId, messageId } = req.query;
 
   if (req.method !== "DELETE") {
@@ -22,7 +24,12 @@ export default async function handler(req, res) {
   }
 
   try {
-    if (!(await saveSummary(chatId, messageId, null))) {
+    const isOwn = await ChatSession.exists({
+      _id: chatId,
+      owner: req.user._id,
+    });
+
+    if (!isOwn || !(await saveSummary(chatId, messageId, null))) {
       return res.status(404).json({
         success: false,
         message: "This message no longer exists",
@@ -39,3 +46,5 @@ export default async function handler(req, res) {
     );
   }
 }
+
+export default withUser(handler);

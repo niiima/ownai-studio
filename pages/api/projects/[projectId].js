@@ -6,8 +6,9 @@ import Project from "../../../models/Project.js";
 import { deleteProject } from "../../../lib/projects/deleteProject.js";
 import { readProject } from "../../../lib/projects/readProject.js";
 import { sendError } from "../../../lib/db/sendError.js";
+import { withUser } from "../../../lib/auth/withUser.js";
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   const { projectId } = req.query;
 
   if (!mongoose.isObjectIdOrHexString(projectId)) {
@@ -36,8 +37,8 @@ export default async function handler(req, res) {
         });
       }
 
-      const project = await Project.findByIdAndUpdate(
-        projectId,
+      const project = await Project.findOneAndUpdate(
+        { _id: projectId, owner: req.user._id },
         { $set: fields },
         { returnDocument: "after", runValidators: true }
       ).lean();
@@ -54,6 +55,7 @@ export default async function handler(req, res) {
     if (req.method === "DELETE") {
       const { chatIds, status, problem } = await deleteProject(
         projectId,
+        req.user._id,
         req.body
       );
 
@@ -84,3 +86,5 @@ export default async function handler(req, res) {
     );
   }
 }
+
+export default withUser(handler);

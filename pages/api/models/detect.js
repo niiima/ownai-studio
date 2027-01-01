@@ -5,9 +5,10 @@ import {
   serverUrl,
 } from "../../../lib/llama/server.js";
 import { defaultServer } from "../../../lib/llama/serverOfModel.js";
+import { withUser } from "../../../lib/auth/withUser.js";
 
 // { address } → { url, models }: what the server at that address has.
-export default async function handler(req, res) {
+async function handler(req, res) {
   // POST, so that another website cannot make the app call an address.
   if (req.method !== "POST") {
     return res.status(405).json({
@@ -37,3 +38,5 @@ export default async function handler(req, res) {
     return res.status(502).json({ success: false, message: error.message });
   }
 }
+
+export default withUser(handler, { adminOnly: true });

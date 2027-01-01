@@ -2,8 +2,9 @@ import { dbConnect } from "../../../config/db.js";
 import ChatSession from "../../../models/ChatSession.js";
 import { projectExists } from "../../../lib/projects/projectExists.js";
 import { sendError } from "../../../lib/db/sendError.js";
+import { withUser } from "../../../lib/auth/withUser.js";
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   try {
     await dbConnect();
 
@@ -14,6 +15,7 @@ export default async function handler(req, res) {
     if (req.method === "GET") {
       // MongoDB counts the messages, so that they are not all loaded.
       const chats = await ChatSession.aggregate([
+        { $match: { owner: req.user._id } },
         { $sort: { updatedAt: -1 } },
         {
           $project: {
@@ -70,7 +72,7 @@ export default async function handler(req, res) {
         });
       }
 
-      if (projectId && !(await projectExists(projectId))) {
+      if (projectId && !(await projectExists(projectId, req.user._id))) {
         return res.status(400).json({
           success: false,
           message: "Project not found",
@@ -78,6 +80,7 @@ export default async function handler(req, res) {
       }
 
       const chat = await ChatSession.create({
+        owner: req.user._id,
         title: "New Chat",
         projectId,
         currentEngine,
@@ -114,3 +117,5 @@ export default async function handler(req, res) {
     );
   }
 }
+
+export default withUser(handler);

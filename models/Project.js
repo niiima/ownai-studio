@@ -2,6 +2,15 @@ import mongoose from "mongoose";
 
 // A group of chats. Each chat points to its project.
 const ProjectSchema = new mongoose.Schema({
+  // The user it belongs to. null: from before there were accounts, until
+  // the first admin gets it, see lib/auth/accounts.js.
+  owner: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "User",
+    default: null,
+    index: true,
+  },
+
   name: {
     type: String,
     required: true,

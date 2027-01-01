@@ -8,7 +8,8 @@ const ITEM =
 
 /*
  * The model of the next answer: a small pill in the message box.
- * onSettings: opens the settings, where models are added and removed.
+ * onSettings: opens the settings, where models are added and removed,
+ * or null for someone who may not.
  */
 export default function ModelPicker({
   engines,
@@ -60,15 +61,19 @@ export default function ModelPicker({
               ))}
             </DropdownMenu.RadioGroup>
 
-            <DropdownMenu.Separator className="mx-1 my-1 h-px bg-border" />
+            {onSettings && (
+              <>
+                <DropdownMenu.Separator className="mx-1 my-1 h-px bg-border" />
 
-            <DropdownMenu.Item
-              className={`${ITEM} text-muted-foreground`}
-              onSelect={onSettings}
-            >
-              <Settings2Icon className="size-3.5 shrink-0" />
-              Model settings…
-            </DropdownMenu.Item>
+                <DropdownMenu.Item
+                  className={`${ITEM} text-muted-foreground`}
+                  onSelect={onSettings}
+                >
+                  <Settings2Icon className="size-3.5 shrink-0" />
+                  Model settings…
+                </DropdownMenu.Item>
+              </>
+            )}
           </DropdownMenu.Content>
         </div>
       </DropdownMenu.Portal>

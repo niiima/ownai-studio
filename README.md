@@ -2,7 +2,7 @@
 
 A self-hosted chat app for local language models. It runs on **Next.js** and **React**, stores chats in **MongoDB**, and gets its answers from a **llama.cpp** server.
 
-> **Status:** in active development. It has no user accounts and is meant for use on your own computer. See [Security](#security).
+> **Status:** in active development. It is meant for use on your own computer, or on a network you trust. See [Security](#security).
 
 ## Features
 
@@ -137,6 +137,12 @@ Browser ── Next.js API routes ──┬── MongoDB    chats, messages, pr
 
 | Route | Methods | Purpose |
 | --- | --- | --- |
+| `/api/auth/me` | GET | Who is signed in, or whether the app still has to be set up |
+| `/api/auth/sign-up` | POST | Ask for an account. The first one is the admin |
+| `/api/auth/sign-in`, `/api/auth/sign-out` | POST | Sign in or out |
+| `/api/auth/password` | POST | Change your own password |
+| `/api/users` | GET | List the users. Admins only |
+| `/api/users/:userId` | PATCH | `{ action }`: `approve`, `decline`, `block`, `unblock`, `makeAdmin` or `makeUser`. Admins only |
 | `/api/chats` | GET, POST | List or create chats |
 | `/api/chats/search?q=` | GET | Find chats by the text of their messages |
 | `/api/chats/:chatId` | GET, PATCH, DELETE | Read, change or delete a chat |
@@ -239,9 +245,19 @@ An export holds private chats, so never add it to git.
 
 ## Security
 
-There is no sign-in: anyone who can open the app can read and delete every chat. So it opens only on the computer it runs on. Do not expose the app, MongoDB or llama.cpp to the internet.
+Everyone signs in with a name and a password. The first account is the admin, and can only be made on the computer that runs the app. It gets the chats and projects that are already there. Everyone after that asks for an account, and waits until an admin approves it under **Settings**.
 
-To use it from other devices on a network that you trust, start it with `npm start -- -H 0.0.0.0` and open the IP address of this computer. To use a name instead, such as `my-pc.local`, add it to `ALLOWED_HOSTS` in `.env`, separated by commas, and build again.
+Each user sees only their own chats and projects, and a backup holds only those. Admins choose the model servers and the users. They do not see the chats of others in the app, but whoever can open the database or the computer can read everything.
+
+If someone forgets their password, run this on the computer that runs the app. It shows what it would do, and does it when you add `--apply`:
+
+```bash
+npm run reset-password -- "Sara"
+```
+
+The app opens only on the computer it runs on. Do not expose the app, MongoDB or llama.cpp to the internet.
+
+To use it from other devices on a network that you trust, an admin allows it under **Settings**, and you start it with `npm run start:network`. Then open the IP address of this computer. Passwords and chats are not encrypted on the way, unless you put the app behind HTTPS. To use a name instead, such as `my-pc.local`, add it to `ALLOWED_HOSTS` in `.env`, separated by commas, and build again.
 
 An image from a website, in a message, loads only after you click it. Its address could carry text from your chat.
 
@@ -253,7 +269,7 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Ideas that are not built yet: chat import from apps other than Claude, Docker setup, and user accounts.
+Ideas that are not built yet: chat import from apps other than Claude, and Docker setup.
 
 ## License
 

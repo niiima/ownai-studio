@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 
+import ChatSession from "../../models/ChatSession";
 import { addMessage } from "../../lib/chat/addMessage";
 import { buildMessages } from "../../lib/chat/buildMessages";
 import { saveSummary } from "../../lib/chat/saveSummary";
@@ -20,6 +21,7 @@ import { streamFitted } from "../../lib/llama/streamFitted";
 import { canSeeImages, loadVision } from "../../lib/llama/vision";
 import { streamWithWeb } from "../../lib/web/streamWithWeb";
 import { createWebTools } from "../../lib/web/webTools";
+import { withUser } from "../../lib/auth/withUser.js";
 
 const MAX_FOCUS_LENGTH = 1000;
 
@@ -171,8 +173,15 @@ async function start(req, res) {
     });
   }
 
-  // Before anything else, so that Stop finds it.
-  const answer = reserveAnswer(chatId, job);
+  if (!(await ChatSession.exists({ _id: chatId, owner: req.user._id }))) {
+    return res.status(404).json({
+      success: false,
+      error: "This chat no longer exists.",
+    });
+  }
+
+  // Before the model server is asked anything, so that Stop finds it.
+  const answer = reserveAnswer(chatId, job, String(req.user._id));
 
   if (!answer) {
     return res.status(409).json({
@@ -232,8 +241,13 @@ async function start(req, res) {
  * GET ?chatId=     streams an answer from its beginning
  * DELETE ?chatId=  stops an answer. What there is of it is saved
  */
-export default async function handler(req, res) {
+async function handler(req, res) {
   const { chatId } = req.query;
+  const owner = String(req.user._id);
+
+  // Only an answer of this user.
+  const found = findAnswer(chatId);
+  const answer = found?.owner === owner ? found : null;
 
   try {
     if (req.method === "POST") return await start(req, res);
@@ -241,12 +255,10 @@ export default async function handler(req, res) {
     if (req.method === "GET" && !chatId) {
       return res
         .status(200)
-        .json({ success: true, chatIds: answeringChatIds() });
+        .json({ success: true, chatIds: answeringChatIds(owner) });
     }
 
     if (req.method === "GET") {
-      const answer = findAnswer(chatId);
-
       return answer
         ? sendAnswer(res, answer)
         : res.status(404).json({
@@ -258,7 +270,7 @@ export default async function handler(req, res) {
     if (req.method === "DELETE") {
       return res
         .status(200)
-        .json({ success: true, stopped: stopAnswer(chatId) });
+        .json({ success: true, stopped: Boolean(answer) && stopAnswer(chatId) });
     }
 
     return res.status(405).json({
@@ -279,3 +291,5 @@ export default async function handler(req, res) {
     });
   }
 }
+
+export default withUser(handler);

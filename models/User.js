@@ -1,0 +1,29 @@
+import mongoose from "mongoose";
+
+const UserSchema = new mongoose.Schema({
+  // As the person typed it, and as it is compared, see lib/auth/rules.js.
+  name: { type: String, required: true },
+  nameKey: { type: String, required: true, unique: true },
+
+  // See lib/auth/passwords.js. Never sent to the browser.
+  password: { type: String, required: true },
+
+  role: { type: String, enum: ["admin", "user"], default: "user" },
+
+  // "pending" until an admin lets the person in.
+  status: {
+    type: String,
+    enum: ["pending", "active", "blocked"],
+    default: "pending",
+  },
+
+  // Only on the account that set the app up. The index makes sure that
+  // two people at once cannot both become the first admin.
+  founder: { type: Boolean, unique: true, sparse: true },
+
+  createdAt: { type: Date, default: Date.now },
+});
+
+const User = mongoose.models.User || mongoose.model("User", UserSchema);
+
+export default User;

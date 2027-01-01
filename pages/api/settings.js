@@ -6,9 +6,14 @@ import {
   MODEL_NAME_PROBLEM,
   serverUrl,
 } from "../../lib/llama/server.js";
+import { withUser } from "../../lib/auth/withUser.js";
 
-// { llamaUrl: as saved, envUrl: what is used while that is empty }
-export default async function handler(req, res) {
+/*
+ * { llamaUrl: as saved, envUrl: what is used while that is empty,
+ *   networkAccess: whether other computers may use the app }
+ * PUT changes the fields that are sent.
+ */
+async function handler(req, res) {
   if (req.method !== "GET" && req.method !== "PUT") {
     return res.status(405).json({
       success: false,
@@ -22,21 +27,30 @@ export default async function handler(req, res) {
     let settings;
 
     if (req.method === "PUT") {
-      const address = String(req.body?.llamaUrl ?? "").trim();
-      const llamaUrl = address ? serverUrl(address) : "";
+      const fields = {};
 
-      if (llamaUrl === null) {
-        return res.status(400).json({
-          success: false,
-          message: isModelName(address)
-            ? MODEL_NAME_PROBLEM
-            : "This is not a server address.",
-        });
+      if (req.body?.llamaUrl !== undefined) {
+        const address = String(req.body.llamaUrl ?? "").trim();
+
+        fields.llamaUrl = address ? serverUrl(address) : "";
+
+        if (fields.llamaUrl === null) {
+          return res.status(400).json({
+            success: false,
+            message: isModelName(address)
+              ? MODEL_NAME_PROBLEM
+              : "This is not a server address.",
+          });
+        }
+      }
+
+      if (typeof req.body?.networkAccess === "boolean") {
+        fields.networkAccess = req.body.networkAccess;
       }
 
       settings = await AppSettings.findByIdAndUpdate(
         "app",
-        { llamaUrl },
+        { $set: fields },
         { upsert: true, returnDocument: "after" }
       ).lean();
     } else {
@@ -47,8 +61,11 @@ export default async function handler(req, res) {
       success: true,
       llamaUrl: settings?.llamaUrl || "",
       envUrl: process.env.LLAMA_CPP_URL || "",
+      networkAccess: Boolean(settings?.networkAccess),
     });
   } catch (error) {
     return sendError(res, "/api/settings", error, "The setting was not saved");
   }
 }
+
+export default withUser(handler, { adminOnly: true });

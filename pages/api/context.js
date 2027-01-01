@@ -1,11 +1,12 @@
 import { forgetContext, realContext } from "../../lib/llama/realContext";
 import { serverOfModel } from "../../lib/llama/serverOfModel";
+import { withUser } from "../../lib/auth/withUser.js";
 
 /*
  * GET ?model=     { size }: the context its server really has, or null
  * DELETE ?model=  forgets it, after the server got a larger one
  */
-export default async function handler(req, res) {
+async function handler(req, res) {
   const { model } = req.query;
 
   if (!["GET", "DELETE"].includes(req.method)) {
@@ -30,3 +31,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ success: false, error: error.message });
   }
 }
+
+export default withUser(handler);

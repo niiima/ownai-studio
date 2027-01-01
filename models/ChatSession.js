@@ -233,6 +233,15 @@ const ChatSessionSchema = new mongoose.Schema({
     default: false,
   },
 
+  // The user it belongs to. null: from before there were accounts, until
+  // the first admin gets it, see lib/auth/accounts.js.
+  owner: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "User",
+    default: null,
+    index: true,
+  },
+
   // null: not in a project.
   projectId: {
     type: mongoose.Schema.Types.ObjectId,
