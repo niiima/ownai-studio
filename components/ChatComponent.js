@@ -42,6 +42,7 @@ import UIContext from "../context/UIContext";
 import Logo from "./Logo";
 import ProjectIcon from "./Sidebar/ProjectIcon";
 import ChatMessage from "./chat/ChatMessage";
+import CommandBar from "./chat/CommandBar";
 import Composer from "./chat/Composer";
 import { LeftOutMark, SummaryMark } from "./chat/ContextMark";
 
@@ -264,6 +265,7 @@ function Conversation({
   isBusy,
   isQueued,
   notice: problem,
+  stopping,
   onSend,
   onEdit,
   onRegenerate,
@@ -455,12 +457,15 @@ function Conversation({
         <MessageScrollerButton />
       </div>
 
+      <CommandBar pane={pane} commands={answer?.commands} />
+
       <Composer
         pane={pane}
         drafts={drafts}
         addFilesRef={addFilesRef}
         autoFocus={isFocused}
         isAnswering={Boolean(answer)}
+        stopping={stopping}
         isBusy={isBusy}
         context={context}
         canCompact={canCompact}

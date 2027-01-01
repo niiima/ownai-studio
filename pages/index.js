@@ -82,6 +82,7 @@ export default function MyPage() {
   const {
     streams,
     notices,
+    stops,
     sendMessage,
     editMessage,
     regenerate,
@@ -375,12 +376,15 @@ export default function MyPage() {
                 isBusy={chatId in streams}
                 isQueued={Object.keys(streams).indexOf(chatId) > 0}
                 notice={notices[chatId]}
+                stopping={stops[chatId]}
                 onSend={(message) => sendMessage(pane, message)}
                 onEdit={(messageId, message) =>
                   editMessage(pane, messageId, message)
                 }
                 onRegenerate={(messageId) => regenerate(pane, messageId)}
-                onDecide={(id, approve) => decideCommand(chatId, id, approve)}
+                onDecide={(id, approve, always) =>
+                  decideCommand(chatId, id, approve, always)
+                }
                 onUndoCompact={(messageId) => undoCompact(chatId, messageId)}
                 onCommand={({ name, argument }) =>
                   name === "new"

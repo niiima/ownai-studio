@@ -87,7 +87,8 @@ function fileProblem(files, pane, vision, engines, room) {
  * canCompact: there is something for /compact to summarize.
  * onCommand: runs { name, argument }, except for web search.
  * isAnswering: this chat is being answered.
- * isBusy: the same, or its message is still being saved.
+ * stopping: after Stop, until it has ended. { problem } when it failed.
+ * isBusy: the same as isAnswering, or its message is still being saved.
  */
 export default function Composer({
   pane,
@@ -95,6 +96,7 @@ export default function Composer({
   addFilesRef,
   autoFocus,
   isAnswering,
+  stopping,
   isBusy,
   context,
   canCompact,
@@ -124,6 +126,7 @@ export default function Composer({
   const { scrollToEnd } = useMessageScroller();
 
   const { text, files } = draft;
+  const isStopping = Boolean(stopping && !stopping.problem);
 
   const vision = useVision(
     files.some((file) => file.kind === "image"),
@@ -442,9 +445,10 @@ export default function Composer({
             <InputGroupButton
               variant="secondary"
               size="icon-sm"
-              className="shrink-0 rounded-full"
-              title="Stop"
-              aria-label="Stop"
+              className={`shrink-0 rounded-full ${isStopping ? "animate-pulse" : ""}`}
+              title={isStopping ? "Stopping…" : "Stop"}
+              aria-label={isStopping ? "Stopping…" : "Stop"}
+              disabled={isStopping}
               onClick={onStop}
             >
               <SquareIcon className="size-3.5 fill-current" />
@@ -473,6 +477,12 @@ export default function Composer({
         )}
 
         <div role="status" className="text-xs">
+          {stopping?.problem && (
+            <p className="m-0 px-3.5 pt-2 text-destructive wrap-anywhere">
+              {stopping.problem}
+            </p>
+          )}
+
           {errors.map((error, index) => (
             <p
               key={index}

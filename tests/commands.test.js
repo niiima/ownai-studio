@@ -1,16 +1,27 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import http from "node:http";
+import net from "node:net";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 
 import { fitMessages } from "../lib/chat/buildMessages.js";
 import { matchCommands, readCommand } from "../lib/chat/commands.js";
-import { askApproval, decide } from "../lib/commands/approvals.js";
+import {
+  alwaysScope,
+  askApproval,
+  decide,
+  endAlways,
+  isAlwaysApproved,
+} from "../lib/commands/approvals.js";
 import { cleanOutput, resultText, showHidden } from "../lib/commands/commandText.js";
 import { commandToolset } from "../lib/commands/commandToolset.js";
 import { dockerArguments } from "../lib/commands/docker.js";
 import { readFolder } from "../lib/commands/folder.js";
+import { listeningPort, previewArguments } from "../lib/commands/preview.js";
+import { openProxy, withoutSignIn } from "../lib/commands/previewProxy.js";
+import { previewTargets } from "../lib/commands/previewTargets.js";
 import { isImageName } from "../lib/commands/settings.js";
 
 const root = mkdtempSync(path.join(tmpdir(), "ownai-commands-"));
@@ -260,4 +271,214 @@ test("/run is only for people who can use it", () => {
   assert.equal(readCommand("/run", true).name, "run");
   assert.ok(!matchCommands("/").some(({ name }) => name === "run"));
   assert.ok(matchCommands("/", true).some(({ name }) => name === "run"));
+});
+
+// Approves one command of a chat, and the next ones with it.
+async function approveAlways(chatId, scope) {
+  const { folder, image } = settings;
+  const { id } = askApproval({ chatId, command: "ls", folder, image });
+
+  decide({
+    chatId,
+    id,
+    isApproved: true,
+    remember: { scope, sessionId: "s" },
+  });
+}
+
+const admin = { role: "admin", status: "active" };
+const signedIn = async () => ({ user: admin, isLocked: false });
+
+test("always approve counts for one chat, folder and image", async () => {
+  await approveAlways("here", "chat");
+
+  const here = { chatId: "here", ...settings };
+
+  assert.equal(await isAlwaysApproved(here, signedIn), true);
+  assert.equal(
+    await isAlwaysApproved({ ...here, chatId: "other" }, signedIn),
+    false,
+  );
+
+  // Another folder ends it, also when the first one comes back.
+  assert.equal(
+    await isAlwaysApproved({ ...here, folder: "/other" }, signedIn),
+    false,
+  );
+  assert.equal(await isAlwaysApproved(here, signedIn), false);
+});
+
+test("always approve waits while locked and ends with the sign-in", async () => {
+  await approveAlways("locks", "chat");
+
+  const chat = { chatId: "locks", ...settings };
+  const locked = async () => ({ user: admin, isLocked: true });
+
+  assert.equal(await isAlwaysApproved(chat, locked), false);
+  assert.equal(await isAlwaysApproved(chat, signedIn), true);
+  assert.equal(
+    await isAlwaysApproved(chat, async () => ({ user: null })),
+    false,
+  );
+  assert.equal(alwaysScope("locks"), null);
+});
+
+test("always approve for an answer ends with it", async () => {
+  await approveAlways("answer", "answer");
+  await approveAlways("chat", "chat");
+
+  endAlways("answer", "answer");
+  endAlways("chat", "answer");
+
+  assert.equal(alwaysScope("answer"), null);
+  assert.equal(alwaysScope("chat"), "chat");
+
+  endAlways("chat");
+  assert.equal(alwaysScope("chat"), null);
+});
+
+test("denying never approves the next ones", () => {
+  const { id } = askApproval({ chatId: "no", ...settings });
+
+  decide({
+    chatId: "no",
+    id,
+    isApproved: false,
+    remember: { scope: "chat", sessionId: "s" },
+  });
+
+  assert.equal(alwaysScope("no"), null);
+});
+
+test("shows that a command ran without being asked about", async () => {
+  const { ran, events } = await use(
+    {
+      isAlways: async () => true,
+      ask: () => assert.fail("asked"),
+    },
+    [call("ls")],
+  );
+
+  assert.deepEqual(ran, ["ls"]);
+  assert.ok(events.every((step) => step.status !== "waiting"));
+  assert.equal(events.at(-1).isAuto, true);
+});
+
+test("stops while Docker is slow to answer", async () => {
+  const controller = new AbortController();
+
+  setTimeout(() => controller.abort(new Error("stopped")), 5);
+
+  await assert.rejects(
+    use(
+      { findProblem: () => new Promise(() => {}) },
+      [call("ls")],
+      "approved",
+      controller.signal,
+    ),
+    /stopped/,
+  );
+});
+
+test("a preview is closed off and can't change the folder", () => {
+  const args = previewArguments({
+    name: "n",
+    ...settings,
+    dir: "my site",
+    command: "node app.js",
+  });
+
+  for (const wanted of ["--network=none", "--read-only", "--pull=never", "--rm"]) {
+    assert.ok(args.includes(wanted), wanted);
+  }
+
+  assert.match(args.find((text) => text.includes("/project")), /,readonly$/);
+  assert.ok(!args.some((text) => /^(-p|--publish)/.test(text)));
+  assert.ok(args.includes("--workdir=/work/my site"));
+});
+
+test("finds what can be previewed", async () => {
+  const folder = path.join(root, "previews");
+  const add = (name, text = "") => {
+    mkdirSync(path.dirname(path.join(folder, name)), { recursive: true });
+    writeFileSync(path.join(folder, name), text);
+  };
+
+  add("app.js");
+  add("a-site/index.html");
+  add("a-site/main.js");
+  add("b-start/package.json", '{"scripts":{"start":"node x.js"}}');
+  add("c-broken/package.json", "{");
+  add("node_modules/index.js");
+  add(".hidden/index.html");
+
+  assert.deepEqual(await previewTargets(folder), [
+    { dir: "", command: "node app.js" },
+    { dir: "a-site", command: null },
+    { dir: "b-start", command: "npm start" },
+  ]);
+});
+
+test("finds the port that an app listens on", () => {
+  const line = (port, state) =>
+    `   0: 0100007F:${port.toString(16).toUpperCase().padStart(4, "0")} 00000000:0000 ${state} 00000000:00000000`;
+
+  assert.equal(listeningPort("  sl  local_address rem_address   st"), null);
+  assert.equal(listeningPort(line(5000, "01")), null);
+  assert.equal(listeningPort(line(8080, "0A")), 8080);
+  assert.equal(listeningPort([line(80, "0A"), line(3000, "0A")].join("\n")), 3000);
+});
+
+test("a preview never gets the sign-in of this app", async () => {
+  assert.equal(withoutSignIn("ownai_session=secret"), undefined);
+  assert.equal(withoutSignIn("a=1; ownai_session=secret; b=2"), "a=1; b=2");
+
+  const app = http.createServer((req, res) =>
+    res.end(JSON.stringify(req.headers)),
+  );
+
+  await new Promise((resolve) => app.listen(0, "127.0.0.1", resolve));
+
+  const host = "preview-x.localhost";
+  const proxy = await openProxy({
+    name: "n",
+    port: 3000,
+    host,
+    connect: () => net.connect(app.address().port, "127.0.0.1"),
+  });
+  const { port } = new URL(proxy.url);
+
+  const get = (name) =>
+    new Promise((resolve, reject) =>
+      http
+        .get(
+          {
+            host: "127.0.0.1",
+            port,
+            headers: { host: `${name}:${port}`, cookie: "ownai_session=secret" },
+          },
+          async (res) => {
+            let text = "";
+
+            for await (const part of res) text += part;
+            resolve({ status: res.statusCode, text });
+          },
+        )
+        .on("error", reject),
+    );
+
+  try {
+    const { status, text } = await get(host);
+
+    assert.equal(status, 200);
+    assert.doesNotMatch(text, /secret/);
+    assert.equal(JSON.parse(text).host, "localhost:3000");
+
+    // Another page could only guess the name.
+    assert.equal((await get("localhost")).status, 403);
+  } finally {
+    proxy.close();
+    app.close();
+    app.closeAllConnections();
+  }
 });

@@ -62,6 +62,9 @@ const CommandStepSchema = new mongoose.Schema(
       default: "done",
     },
 
+    // Ran without being asked about, because the admin chose that.
+    isAuto: { type: Boolean },
+
     // Why it did not run, or did not finish.
     problem: { type: String },
 

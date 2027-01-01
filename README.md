@@ -183,7 +183,9 @@ Browser ── Next.js API routes ──┬── MongoDB    chats, messages, pr
 | `/api/projects` | GET, POST | List or create projects |
 | `/api/projects/:projectId` | PATCH, DELETE | Change a project, or delete it with its chats. DELETE needs `{ name, chatCount }`: its name, and how many chats it has |
 | `/api/generate-chat-completion` | POST, GET, DELETE | Start, follow or stop the answer or the summary of a chat |
-| `/api/commands/decide` | POST | `{ chatId, id, approve }`: approve or deny a command that is waiting. Admins only, in their own chats |
+| `/api/commands/decide` | POST | `{ chatId, id, approve, always }`: approve or deny a command that is waiting. `always` is `"answer"` or `"chat"`, to approve the next ones too. Admins only, in their own chats |
+| `/api/commands/always?chatId=` | GET, DELETE | Whether the commands of a chat run without asking, and asking again. Admins only, in their own chats |
+| `/api/commands/preview` | GET, POST, DELETE | What can be previewed and what runs, start `{ dir }`, and stop. Admins only, on the computer that runs the app |
 | `/api/commands/check` | GET | Whether Docker is ready to run commands. Admins only |
 | `/api/files` | POST | Read the text in a PDF or text file. Nothing is saved |
 | `/api/context` | GET, DELETE | The real context size of a model, or forget it |
@@ -259,7 +261,16 @@ The model needs tool calling, as for web search.
 
 To have it build something in the folder, choose the role **Sandbox Builder** in the AI settings of the chat.
 
-Each command is shown before it runs, with **Approve** and **Deny**. Nothing runs until you approve it, also when you close the page. A command that nobody decides about within 30 minutes does not run. What ran, and what it printed, is saved in the chat.
+Each command is shown before it runs, with **Approve** and **Deny**. Nothing runs until you approve it, unless you chose **Always approve**, also when you close the page. A command that nobody decides about within 30 minutes does not run. What ran, and what it printed, is saved in the chat.
+
+**Always approve** runs this command and the next ones without asking:
+
+- **This answer**: until the answer ends.
+- **This chat**: until you press **Ask again** above the message box, turn commands off in the chat, sign out, or restart the app. Changing the command settings ends it too. It never counts for another chat.
+
+While the screen is locked, the next command waits for your approval. After you unlock the screen and approve it, the ones after it run without asking again. Each command and its output is still shown and saved, marked as approved automatically. With this on, the model can change and delete files in the folder before you have read the command, so keep a copy of what matters.
+
+**Stop** works at any time: while the model writes, while a command waits for you, and while one runs. Changes that a command had already made stay.
 
 An approved command runs in a new Docker container, which is removed afterwards. It has no internet, limited memory and time, and sees only the folder that you chose. Keep in mind:
 
@@ -267,7 +278,15 @@ An approved command runs in a new Docker container, which is removed afterwards.
 - It can leave files there that do harm when **you** run or open them later, such as a script or a git hook. Check what changed first.
 - Files and web pages can contain text that tries to give the model orders. That is why commands and web search can't be on together in a chat.
 
-Only admins can use this, and only in their own chats. They don't work when the app itself runs in [Docker](#docker).
+### Preview
+
+When there is a website or a Node.js app in the folder, or in a folder right inside it, **Preview** above the message box runs it and opens it in a new tab. It looks for a start script in `package.json`, then for `app.js`, `server.js`, `index.js` or `main.js`, and then for `index.html`.
+
+The preview runs in a container like the commands, without internet, and can't change your files. Only this computer can open it. It ends when you press **Stop**, when you close OwnAI Studio, or after an hour, and it goes on while the screen is locked. Stop it and start it again to see changes in a server. There is one preview at a time.
+
+The page itself runs in your browser, where it can reach the internet. Don't type passwords into it.
+
+Only admins can use commands, and only in their own chats. They don't work when the app itself runs in [Docker](#docker).
 
 ## Backup and restore
 
@@ -323,7 +342,7 @@ To use it from other devices on a network that you trust, an admin allows it und
 
 An image from a website, in a message, loads only after you click it. Its address could carry text from your chat.
 
-Chats go only to your MongoDB and llama.cpp servers. With web search on, the model's search words also go to the search service, and the sites it opens see your internet address. Commands that the model asks for run only after an admin approves them, in a container without internet, see [Run commands](#run-commands). The fonts are part of the app, so the page loads nothing from other sites for them.
+Chats go only to your MongoDB and llama.cpp servers. With web search on, the model's search words also go to the search service, and the sites it opens see your internet address. Commands that the model asks for run only after an admin approves them, one by one or for a whole chat, in a container without internet, see [Run commands](#run-commands). The fonts are part of the app, so the page loads nothing from other sites for them.
 
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
 

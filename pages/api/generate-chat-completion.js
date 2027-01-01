@@ -21,6 +21,8 @@ import { streamFitted } from "../../lib/llama/streamFitted";
 import { canSeeImages, loadVision } from "../../lib/llama/vision";
 import { streamWithWeb } from "../../lib/web/streamWithWeb";
 import { createWebTools } from "../../lib/web/webTools";
+import { readSession } from "../../lib/auth/sessions.js";
+import { endAlways, isAlwaysApproved } from "../../lib/commands/approvals.js";
 import { commandToolset } from "../../lib/commands/commandToolset";
 import { loadCommandSettings } from "../../lib/commands/settings";
 import { streamWithTools } from "../../lib/llama/streamWithTools";
@@ -88,6 +90,8 @@ async function readCompactRequest({ model, messages, max_context, job }) {
  */
 async function readTools({ chatId, messages, web_access, run_commands }, user) {
   if (run_commands !== true) {
+    endAlways(chatId);
+
     return web_access === true
       ? { stream: streamWithWeb, webTools: createWebTools({ messages }) }
       : { stream: streamFitted };
@@ -109,7 +113,11 @@ async function readTools({ chatId, messages, web_access, run_commands }, user) {
     ? { problem }
     : {
         stream: streamWithTools,
-        toolset: commandToolset({ chatId, load: loadCommandSettings }),
+        toolset: commandToolset({
+          chatId,
+          load: loadCommandSettings,
+          isAlways: (command) => isAlwaysApproved(command, readSession),
+        }),
       };
 }
 

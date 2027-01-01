@@ -54,6 +54,10 @@ export default function useChat() {
   // Why there is no (complete) answer, by chat id: { text, job }
   const [notices, setNotices] = useState({});
 
+  // After Stop, by chat id, until the answer ends: { problem }, which is
+  // empty while the server is stopping it.
+  const [stops, setStops] = useState({});
+
   // For each entry in streams: { isStopped, controller }. The controller
   // ends the reading, not the answer.
   const readers = useRef(new Map());
@@ -136,10 +140,17 @@ export default function useChat() {
   // READ AN ANSWER
   // ==========================================
 
-  const requestStop = (chatId) =>
-    fetch(answerOf(chatId), { method: "DELETE" }).catch((error) =>
-      logError("stop:", error)
-    );
+  const setStop = (chatId, state) =>
+    setStops((previous) => ({ ...previous, [chatId]: state }));
+
+  const requestStop = async (chatId) => {
+    try {
+      await sendJson(answerOf(chatId), "DELETE", undefined, "It was not stopped");
+    } catch (error) {
+      logError("stop:", error);
+      setStop(chatId, { problem: `${error.message} Try Stop again.` });
+    }
+  };
 
   // Shows an answer until it is done. Returns the last event.
   const follow = async (chatId, response, reader) => {
@@ -297,6 +308,7 @@ export default function useChat() {
         readers.current.delete(chatId);
 
         setStreams(({ [chatId]: done, ...others }) => others);
+        setStops(({ [chatId]: done, ...others }) => others);
       }
     }
   };
@@ -534,11 +546,12 @@ export default function useChat() {
     });
 
   // Throws when it was not decided. The stream shows what happens then.
-  const decideCommand = (chatId, id, approve) =>
+  // always: "answer" or "chat", to approve the next ones there too.
+  const decideCommand = (chatId, id, approve, always) =>
     sendJson(
       "/api/commands/decide",
       "POST",
-      { chatId, id, approve },
+      { chatId, id, approve, always },
       "Your decision was not sent"
     );
 
@@ -549,6 +562,7 @@ export default function useChat() {
     if (!reader) return;
 
     reader.isStopped = true;
+    setStop(chatId, {});
     requestStop(chatId);
   };
 
@@ -557,6 +571,7 @@ export default function useChat() {
   return {
     streams,
     notices,
+    stops,
     sendMessage,
     editMessage,
     regenerate,

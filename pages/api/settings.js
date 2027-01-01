@@ -8,8 +8,10 @@ import {
   serverUrl,
 } from "../../lib/llama/server.js";
 import { isFromThisComputer } from "../../lib/auth/request.js";
+import { endEveryAlways } from "../../lib/commands/approvals.js";
 import { DEFAULT_IMAGE } from "../../lib/commands/docker.js";
 import { readFolder } from "../../lib/commands/folder.js";
+import { stopPreview } from "../../lib/commands/preview.js";
 import { IN_DOCKER_PROBLEM, isImageName } from "../../lib/commands/settings.js";
 import { withUser } from "../../lib/auth/withUser.js";
 
@@ -100,6 +102,12 @@ async function handler(req, res) {
         { $set: fields },
         { upsert: true, returnDocument: "after" }
       ).lean();
+
+      // Both were started for what was there before.
+      if (fields.commands) {
+        endEveryAlways();
+        stopPreview();
+      }
     } else {
       settings = await AppSettings.findById("app").lean();
     }

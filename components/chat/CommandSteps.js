@@ -33,12 +33,12 @@ function Approval({ step, onDecide }) {
   const [isSent, setIsSent] = useState(false);
   const [problem, setProblem] = useState(null);
 
-  const decide = async (approve) => {
+  const decide = async (approve, always) => {
     setIsSent(true);
     setProblem(null);
 
     try {
-      await onDecide(step.approvalId, approve);
+      await onDecide(step.approvalId, approve, always);
     } catch (error) {
       setProblem(error.message);
       setIsSent(false);
@@ -80,7 +80,7 @@ function Approval({ step, onDecide }) {
         </p>
       )}
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button
           type="button"
           size="sm"
@@ -99,6 +99,30 @@ function Approval({ step, onDecide }) {
         >
           Deny
         </Button>
+
+        <span className="ml-auto flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+          Always approve:
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            title="Run this and the next commands, until this answer ends"
+            disabled={isSent}
+            onClick={() => decide(true, "answer")}
+          >
+            This answer
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            title="Run all commands of this chat without asking, until you turn it off, sign out or restart the app"
+            disabled={isSent}
+            onClick={() => decide(true, "chat")}
+          >
+            This chat
+          </Button>
+        </span>
       </div>
     </div>
   );
@@ -145,6 +169,8 @@ function Command({ step }) {
           <pre dir="ltr" className={`${CODE} text-foreground/90`}>
             {showHidden(step.command)}
           </pre>
+
+          {step.isAuto && <p className="m-0">Approved automatically.</p>}
 
           {step.problem && (
             <p className="m-0 wrap-anywhere text-destructive">{step.problem}</p>
