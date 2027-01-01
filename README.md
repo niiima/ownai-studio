@@ -139,7 +139,7 @@ The first time takes some minutes, or longer on a slow connection, and about 6 G
 
 **Settings.** You need no `.env`. If there is one, these values are used: `LLAMA_CPP_URL`, `BRAVE_SEARCH_API_KEY`, `SEARXNG_URL`, `ALLOWED_HOSTS`, and `APP_PORT` for another port than 3000. `MONGODB_URI` is not. Run `docker compose up -d` after a change, with `--build` if you changed `ALLOWED_HOSTS`.
 
-**The model server.** Write its address as you do without Docker, such as `http://127.0.0.1:8080`. The app knows that this means your computer and not the container. On Linux without Docker Desktop, a server that listens only on `127.0.0.1` can't be reached from a container: start llama.cpp with `--host 172.17.0.1`, the address of your computer in Docker, or the one that `ip addr show docker0` shows.
+**The model server.** Write its address as you do without Docker, such as `http://127.0.0.1:8080`. The app knows that this means your computer and not the container. On Linux without Docker Desktop, a server that listens only on `127.0.0.1` can't be reached from a container: start llama.cpp with `--host 172.17.0.1`, the address of your computer in Docker, or the one that `ip addr show docker0` shows. SearXNG needs [one more line](docs/web-search.md#set-up-searxng) there.
 
 **Your chats** are in the Docker volume `ownai-studio_chats`. `docker compose down -v` deletes them for good. The database is separate from a MongoDB that you already use. To bring chats from there, use [Back up and Restore](#backup-and-restore).
 
